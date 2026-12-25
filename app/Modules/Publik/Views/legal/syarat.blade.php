@@ -4,18 +4,18 @@
 >
     <article class="prose-id">
         <h1>Syarat &amp; Ketentuan Layanan</h1>
-        <p class="prose-id__meta">Berlaku sejak {{ now()->translatedFormat('d F Y') }}</p>
+        <p class="prose-id__meta">Berlaku sejak 25 Desember 2026</p>
 
         <p>
             Dengan menyerahkan perangkat untuk diservis di Phone Repair, Anda menyetujui ketentuan
-            berikut. Ketentuan ini juga tercetak ringkas pada nota servis yang Anda terima.
+            berikut. Masa garansi dan batas pengambilan juga tercetak pada nota servis yang Anda terima.
         </p>
 
         <h2>Penerimaan perangkat</h2>
         <ul>
             <li>Setiap perangkat yang masuk menerima satu kode servis unik sebagai bukti penerimaan.</li>
             <li>Kelengkapan yang dititipkan dicatat pada nota. Barang di luar catatan tersebut dianggap tidak dititipkan.</li>
-            <li>Simpan kode servis Anda; kode itu dipakai untuk melacak status maupun mengambil perangkat.</li>
+            <li>Simpan kode servis Anda; kode itu dipakai untuk melacak status perbaikan.</li>
         </ul>
 
         <h2>Estimasi dan biaya</h2>

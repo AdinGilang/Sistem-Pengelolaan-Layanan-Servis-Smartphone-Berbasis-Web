@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Modules\Publik\Controllers;
 
+use App\Http\Controllers\Controller;
 use Illuminate\Http\Response;
 
 class SitemapController extends Controller
@@ -21,15 +22,12 @@ class SitemapController extends Controller
             ['route' => 'legal.syarat', 'changefreq' => 'yearly', 'priority' => '0.3'],
         ];
 
-        $tanggal = now()->toAtomString();
-
         $xml = '<?xml version="1.0" encoding="UTF-8"?>' . PHP_EOL
             . '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' . PHP_EOL;
 
         foreach ($halaman as $item) {
             $xml .= '  <url>' . PHP_EOL
                 . '    <loc>' . e(route($item['route'])) . '</loc>' . PHP_EOL
-                . '    <lastmod>' . $tanggal . '</lastmod>' . PHP_EOL
                 . '    <changefreq>' . $item['changefreq'] . '</changefreq>' . PHP_EOL
                 . '    <priority>' . $item['priority'] . '</priority>' . PHP_EOL
                 . '  </url>' . PHP_EOL;

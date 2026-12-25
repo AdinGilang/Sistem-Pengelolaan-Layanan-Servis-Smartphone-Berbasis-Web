@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Modules\Publik\Controllers;
 
+use App\Http\Controllers\Controller;
 use Illuminate\View\View;
 
 /**
@@ -15,11 +16,11 @@ class LegalController extends Controller
 {
     public function privasi(): View
     {
-        return view('legal.privasi');
+        return view('publik::legal.privasi');
     }
 
     public function syarat(): View
     {
-        return view('legal.syarat');
+        return view('publik::legal.syarat');
     }
 }

@@ -10,10 +10,13 @@ use Illuminate\Support\ServiceProvider;
  *
  * Setiap sub-folder di dalam app/Modules dianggap sebagai satu modul mandiri
  * yang membawa Controller, Model, Request, Policy, Service, dan View-nya sendiri.
- * Provider ini mendaftarkan dua hal untuk tiap modul secara otomatis:
+ * Untuk tiap modul, provider ini otomatis memuat bagian yang tersedia:
  *
- *   1. routes.php        -> dimuat ke dalam middleware group "web"
- *   2. Views/            -> didaftarkan sebagai view namespace, contoh: servis::index
+ *   {Modul}ServiceProvider.php  policy, observer, dan view composer modul
+ *   routes.php                  dimuat di dalam middleware group "web"
+ *   Views/                      menjadi namespace view, contoh: servis::index
+ *   Migrations/                 ikut dijalankan "php artisan migrate"
+ *   config.php                  digabung ke config dengan nama modul
  *
  * Dengan begitu penambahan modul baru cukup membuat folder — tidak perlu
  * menyentuh file konfigurasi mana pun.
@@ -55,6 +58,12 @@ class ModuleServiceProvider extends ServiceProvider
             if (is_file($config)) {
                 $this->mergeConfigFrom($config, strtolower($module));
             }
+
+            $provider = "App\\Modules\\{$module}\\{$module}ServiceProvider";
+
+            if (class_exists($provider)) {
+                $this->app->register($provider);
+            }
         }
     }
 
@@ -63,6 +72,7 @@ class ModuleServiceProvider extends ServiceProvider
         foreach (static::modules() as $module) {
             $this->registerViews($module);
             $this->registerRoutes($module);
+            $this->loadMigrationsFrom(static::modulesPath()."/{$module}/Migrations");
         }
     }
 
@@ -86,7 +96,7 @@ class ModuleServiceProvider extends ServiceProvider
     {
         $routes = static::modulesPath()."/{$module}/routes.php";
 
-        if (is_file($routes)) {
+        if (is_file($routes) && ! $this->app->routesAreCached()) {
             Route::middleware('web')->group($routes);
         }
     }

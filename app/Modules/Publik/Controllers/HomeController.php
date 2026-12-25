@@ -1,7 +1,8 @@
 <?php
 
-namespace App\Http\Controllers;
+namespace App\Modules\Publik\Controllers;
 
+use App\Http\Controllers\Controller;
 use App\Modules\Servis\Services\ServisService;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
@@ -27,6 +28,6 @@ class HomeController extends Controller
             fn (): array => $this->servis->ringkasanStatus(),
         );
 
-        return view('welcome', compact('ringkasan'));
+        return view('publik::beranda', compact('ringkasan'));
     }
 }

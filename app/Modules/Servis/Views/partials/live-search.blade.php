@@ -13,7 +13,7 @@
  *    Semua perilaku dipasang lewat addEventListener, sehingga Content
  *    Security Policy tidak perlu melonggarkan skrip inline untuk halaman ini.
  *
- * 3. Teks "Hasil pencarian: ... — N data ditemukan" dulu hanya dirender
+ * 3. Teks "Hasil pencarian ...: N data ditemukan" dulu hanya dirender
  *    sekali saat halaman dimuat penuh dan tidak pernah ikut diperbarui oleh
  *    pencarian AJAX, sehingga informasinya cepat basi. Sekarang elemen
  *    #hasil-info ikut ditimpa setiap kali jawaban baru datang.
@@ -38,7 +38,7 @@
         return;
     }
 
-    const KOLOM = 8;
+    const KOLOM = 6;
     let debounceTimer = null;
     let currentSearch = input.value.trim();
     let permintaanKe = 0;
@@ -47,7 +47,7 @@
     function tampilkanSkeleton() {
         const baris = Array.from({ length: 5 }, () => `
             <tr>
-                <td colspan="${KOLOM}" class="px-2">
+                <td colspan="${KOLOM}" class="utama">
                     <div class="skeleton-row">
                         <div class="skeleton-bar" style="width:14%"></div>
                         <div class="skeleton-bar" style="width:20%"></div>
@@ -98,7 +98,13 @@
         const nomor = ++permintaanKe;
 
         fetch(url.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then((r) => r.text())
+            .then((r) => {
+                if (!r.ok) {
+                    throw new Error(`HTTP ${r.status}`);
+                }
+
+                return r.text();
+            })
             .then((html) => {
                 if (nomor !== permintaanKe) {
                     return;
@@ -107,9 +113,14 @@
                 const doc = new DOMParser().parseFromString(html, 'text/html');
 
                 const bodyBaru = doc.getElementById('table-body');
-                if (bodyBaru) {
-                    tableBody.innerHTML = bodyBaru.innerHTML;
+                if (!bodyBaru) {
+                    // Jawabannya bukan daftar servis, biasanya halaman masuk
+                    // karena sesi habis. Muat ulang agar pengguna diarahkan.
+                    window.location.reload();
+                    return;
                 }
+
+                tableBody.innerHTML = bodyBaru.innerHTML;
 
                 const pagBaru = doc.getElementById('pagination-wrapper');
                 if (pagBaru && pagination) {
@@ -129,7 +140,7 @@
                 }
 
                 tableBody.innerHTML = `
-                    <tr><td colspan="${KOLOM}" class="text-center py-8 text-gray-500">
+                    <tr><td colspan="${KOLOM}" class="utama kosong" role="alert">
                         Gagal memuat data. Periksa koneksi Anda lalu coba lagi.
                     </td></tr>`;
 
@@ -181,17 +192,5 @@
         cari(input.value.trim());
     });
 })();
-
-/**
- * Konfirmasi hapus. Pesannya dibawa atribut data-konfirmasi pada form,
- * bukan atribut onsubmit berisi JavaScript.
- */
-document.querySelectorAll('form[data-konfirmasi]').forEach(function (form) {
-    form.addEventListener('submit', function (e) {
-        if (!window.confirm(form.dataset.konfirmasi)) {
-            e.preventDefault();
-        }
-    });
-});
 </script>
 @endpush

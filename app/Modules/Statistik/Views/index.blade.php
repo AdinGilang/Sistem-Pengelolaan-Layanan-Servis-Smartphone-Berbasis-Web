@@ -1,180 +1,193 @@
 <x-app-layout>
-    <x-slot name="header">
-        Statistik
-    </x-slot>
+    <x-slot name="header">Statistik</x-slot>
 
     @push('styles')
     <style>
-        /* Kartu ringkasan dan baris grafik di halaman ini sebelumnya
-           dipaksa 4 kolom dan 2 kolom tetap (via style inline) tanpa satu
-           pun media query di seluruh berkas. Di layar HP, empat kartu
-           ringkasan jadi terlalu sempit untuk menampung angka rupiah, dan
-           dua grafik yang dipaksa berdampingan jadi terlalu kecil untuk
-           dibaca. Kedua grid di bawah ini sekarang menyempit/menumpuk
-           sendiri sesuai lebar layar. */
-        .statistik-stat-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 18px;
-            margin-bottom: 22px;
-        }
+        .statistik-filter { display: flex; align-items: flex-end; gap: 10px; }
+        .statistik-filter .input { width: 120px; }
 
-        .statistik-chart-row {
-            display: grid;
-            grid-template-columns: 1.6fr 1fr;
-            gap: 18px;
-            margin-bottom: 18px;
+        .statistik-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+        .statistik-stat-grid > div { padding: 0 20px; border-left: 1px solid var(--line); }
+        .statistik-stat-grid > div:first-child { padding-left: 0; border-left: 0; }
+        .statistik-stat-grid dt { font-size: 14px; color: var(--muted); }
+        .statistik-stat-grid dd { margin: 4px 0 0; }
+        .statistik-stat-grid .nilai { font-size: 22px; font-weight: 700; line-height: 1.3; color: var(--navy); }
+
+        .statistik-chart-row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; }
+
+        /* Tinggi dikunci di pembungkus. Chart.js mengisi ruang ini penuh,
+           jadi bentuk grafik tidak ikut berubah saat lebar layar berubah. */
+        .grafik { position: relative; width: 100%; height: 280px; }
+        .grafik canvas { position: absolute; inset: 0; }
+
+        .donat { position: relative; width: 200px; height: 200px; margin: 6px auto 20px; }
+        .donat canvas { position: absolute; inset: 0; }
+        .donat__tengah { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+        .donat__tengah strong { font-size: 28px; line-height: 1.1; color: var(--navy); }
+
+        .legenda { margin: 0; padding: 0; list-style: none; }
+        .legenda li { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; }
+        .legenda i { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+        .legenda strong { margin-left: auto; }
+        .legenda .persen { width: 44px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+        .tabel-data { padding-top: 10px; padding-bottom: 10px; }
+        .tabel-data .tabel { margin: 6px 0 10px; }
+        .tabel-data summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--blue); }
+
+        @media (max-width: 1000px) {
+            .statistik-chart-row { grid-template-columns: minmax(0, 1fr); }
         }
 
         @media (max-width: 720px) {
-            .statistik-stat-grid { grid-template-columns: repeat(2, 1fr); }
-            .statistik-chart-row { grid-template-columns: 1fr; }
-        }
-
-        @media (max-width: 420px) {
-            .statistik-stat-grid { grid-template-columns: 1fr; }
+            .statistik-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
+            .statistik-stat-grid > div { padding: 0; border-left: 0; }
+            .statistik-stat-grid .nilai { font-size: 18px; }
+            .grafik { height: 230px; }
         }
     </style>
     @endpush
 
-    {{-- ── FILTER TAHUN ── --}}
-    <form method="GET" action="{{ route('statistik.index') }}" id="filterForm">
-        <div style="background:#fff;border-radius:14px;padding:16px 22px;box-shadow:0 4px 24px rgba(26,31,54,0.08);margin-bottom:22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-            <label for="filter-tahun" style="font-size:13px;font-weight:600;color:#1a1f36;">Filter Tahun</label>
-            <select name="tahun" id="filter-tahun"
-                    style="padding:8px 14px;border-radius:8px;border:1.5px solid #e8eaf0;font-size:13px;color:#1a1f36;font-family:inherit;background:#fff;cursor:pointer;">
-                @foreach($listTahun as $y)
-                    <option value="{{ $y }}" {{ $tahun == $y ? 'selected' : '' }}>{{ $y }}</option>
-                @endforeach
-            </select>
+    @php $kosong = $totalTahunIni === 0; @endphp
 
-            {{-- Pengiriman form dibuat eksplisit; sebelumnya halaman langsung
-                 dimuat ulang setiap kali nilai dropdown berubah, yang membuat
-                 pemilihan dengan keyboard mustahil dilakukan. --}}
-            <button type="submit"
-                    style="padding:8px 18px;border-radius:8px;font-size:13px;font-weight:600;background:#1a2035;color:#fff;border:none;cursor:pointer;font-family:inherit;">
-                Terapkan
-            </button>
-            <div style="font-size:12px;color:#8a93b2;">Menampilkan data tahun <strong style="color:#3b5bdb;">{{ $tahun }}</strong></div>
-        </div>
-    </form>
+    <div class="susun">
 
-    {{-- ── SUMMARY CARDS ── --}}
-    <div class="statistik-stat-grid">
-
-        <div style="background:#fff;border-radius:14px;padding:20px 22px;box-shadow:0 4px 24px rgba(26,31,54,0.08);position:relative;overflow:hidden;">
-            <div style="position:absolute;top:0;left:0;right:0;height:4px;background:#3b5bdb;border-radius:14px 14px 0 0;"></div>
-            <div style="width:42px;height:42px;border-radius:12px;background:rgba(59,91,219,0.1);color:#3b5bdb;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <section class="panel">
+            <div class="panel__head">
+                <div>
+                    <h2 class="panel__title">Ringkasan tahun {{ $tahun }}</h2>
+                    <p class="panel__desc">Dihitung dari tanggal data servis dibuat.</p>
+                </div>
+                <form method="GET" action="{{ route('statistik.index') }}" class="statistik-filter">
+                    <div class="field">
+                        <label for="filter-tahun" class="field__label">Tahun</label>
+                        <select name="tahun" id="filter-tahun" class="input">
+                            @foreach ($listTahun as $y)
+                                <option value="{{ $y }}" @selected($tahun == $y)>{{ $y }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn--ghost">Terapkan</button>
+                </form>
             </div>
-            <div style="font-size:11px;font-weight:600;color:#8a93b2;text-transform:uppercase;letter-spacing:.5px;">Total Servis {{ $tahun }}</div>
-            <div style="font-size:32px;font-weight:700;color:#1a1f36;line-height:1.1;margin-top:4px;letter-spacing:-1px;">{{ $totalTahunIni }}</div>
-            <div style="font-size:12px;color:#8a93b2;margin-top:4px;">Sepanjang tahun</div>
-        </div>
 
-        <div style="background:#fff;border-radius:14px;padding:20px 22px;box-shadow:0 4px 24px rgba(26,31,54,0.08);position:relative;overflow:hidden;">
-            <div style="position:absolute;top:0;left:0;right:0;height:4px;background:#2f9e44;border-radius:14px 14px 0 0;"></div>
-            <div style="width:42px;height:42px;border-radius:12px;background:rgba(47,158,68,0.1);color:#2f9e44;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
+            <dl class="statistik-stat-grid">
+                <div>
+                    <dt>Servis masuk</dt>
+                    <dd class="nilai">{{ number_format($totalTahunIni, 0, ',', '.') }}</dd>
+                </div>
+                <div>
+                    <dt>Servis selesai</dt>
+                    <dd class="nilai">{{ number_format($totalSelesai, 0, ',', '.') }}</dd>
+                </div>
+                <div>
+                    <dt>Rata-rata per bulan</dt>
+                    <dd class="nilai">{{ str_replace('.', ',', (string) $rataPerBulan) }}</dd>
+                </div>
+                <div>
+                    <dt>Pendapatan</dt>
+                    <dd class="nilai">Rp {{ number_format($totalPendapatan, 0, ',', '.') }}</dd>
+                </div>
+            </dl>
+        </section>
+
+        @if ($kosong)
+            <section class="panel">
+                <div class="kosong">
+                    <strong>Belum ada servis pada tahun {{ $tahun }}</strong>
+                    Pilih tahun lain, atau tunggu sampai ada data servis yang dicatat.
+                </div>
+            </section>
+        @else
+            <div class="statistik-chart-row">
+                <section class="panel">
+                    <div class="panel__head">
+                        <div>
+                            <h2 class="panel__title">Servis masuk per bulan</h2>
+                            <p class="panel__desc">Terbanyak pada {{ $puncakServis['bulan'] }}, {{ $puncakServis['nilai'] }} servis.</p>
+                        </div>
+                    </div>
+                    <div class="grafik">
+                        <canvas id="chartServis" role="img"
+                                aria-label="Grafik garis servis masuk per bulan tahun {{ $tahun }}. Angkanya ada di tabel di bawah."></canvas>
+                    </div>
+                </section>
+
+                <section class="panel">
+                    <h2 class="panel__title">Status servis</h2>
+                    <div class="donat">
+                        <canvas id="chartStatus" role="img" aria-label="Grafik lingkaran pembagian status servis tahun {{ $tahun }}"></canvas>
+                        <div class="donat__tengah" aria-hidden="true">
+                            <strong>{{ number_format($totalTahunIni, 0, ',', '.') }}</strong>
+                            <span class="teks-redup">servis</span>
+                        </div>
+                    </div>
+                    {{-- Warna sama dengan WARNA di resources/js/statistik.js. --}}
+                    <ul class="legenda">
+                        @foreach (['#b45309', '#6d28d9', '#15803d'] as $i => $warna)
+                            <li>
+                                <i style="background:{{ $warna }}" aria-hidden="true"></i>
+                                {{ $statusLabels[$i] }}
+                                <strong>{{ $statusData[$i] }}</strong>
+                                <span class="persen">{{ round($statusData[$i] / $totalTahunIni * 100) }}%</span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
             </div>
-            <div style="font-size:11px;font-weight:600;color:#8a93b2;text-transform:uppercase;letter-spacing:.5px;">Total Pendapatan</div>
-            <div style="font-size:20px;font-weight:700;color:#1a1f36;line-height:1.2;margin-top:4px;">Rp {{ number_format($totalPendapatan, 0, ',', '.') }}</div>
-            <div style="font-size:12px;color:#8a93b2;margin-top:4px;">Dari servis selesai</div>
-        </div>
 
-        <div style="background:#fff;border-radius:14px;padding:20px 22px;box-shadow:0 4px 24px rgba(26,31,54,0.08);position:relative;overflow:hidden;">
-            <div style="position:absolute;top:0;left:0;right:0;height:4px;background:#2f9e44;border-radius:14px 14px 0 0;"></div>
-            <div style="width:42px;height:42px;border-radius:12px;background:rgba(47,158,68,0.1);color:#2f9e44;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-            </div>
-            <div style="font-size:11px;font-weight:600;color:#8a93b2;text-transform:uppercase;letter-spacing:.5px;">Servis Selesai</div>
-            <div style="font-size:32px;font-weight:700;color:#1a1f36;line-height:1.1;margin-top:4px;letter-spacing:-1px;">{{ $totalSelesai }}</div>
-            <div style="font-size:12px;color:#8a93b2;margin-top:4px;">Unit terselesaikan</div>
-        </div>
+            <section class="panel">
+                <div class="panel__head">
+                    <div>
+                        <h2 class="panel__title">Pendapatan per bulan</h2>
+                        <p class="panel__desc">
+                            Hanya servis berstatus Selesai.
+                            @if ($puncakPendapatan['nilai'] > 0)
+                                Tertinggi pada {{ $puncakPendapatan['bulan'] }}, Rp {{ number_format($puncakPendapatan['nilai'], 0, ',', '.') }}.
+                            @endif
+                        </p>
+                    </div>
+                </div>
+                @if ($totalPendapatan > 0)
+                    <div class="grafik">
+                        <canvas id="chartPendapatan" role="img"
+                                aria-label="Grafik batang pendapatan per bulan tahun {{ $tahun }}. Angkanya ada di tabel di bawah."></canvas>
+                    </div>
+                @else
+                    <div class="kosong">
+                        <strong>Belum ada pendapatan</strong>
+                        Pendapatan muncul setelah servis berstatus Selesai dan biayanya diisi.
+                    </div>
+                @endif
+            </section>
 
-        <div style="background:#fff;border-radius:14px;padding:20px 22px;box-shadow:0 4px 24px rgba(26,31,54,0.08);position:relative;overflow:hidden;">
-            <div style="position:absolute;top:0;left:0;right:0;height:4px;background:#f59f00;border-radius:14px 14px 0 0;"></div>
-            <div style="width:42px;height:42px;border-radius:12px;background:rgba(245,159,0,0.1);color:#f59f00;display:flex;align-items:center;justify-content:center;margin-bottom:12px;">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-            </div>
-            <div style="font-size:11px;font-weight:600;color:#8a93b2;text-transform:uppercase;letter-spacing:.5px;">Rata-rata / Bulan</div>
-            <div style="font-size:32px;font-weight:700;color:#1a1f36;line-height:1.1;margin-top:4px;letter-spacing:-1px;">{{ $rataPerBulan }}</div>
-            <div style="font-size:12px;color:#8a93b2;margin-top:4px;">Unit per bulan</div>
-        </div>
-
+            <details class="panel tabel-data">
+                <summary>Lihat angka dalam tabel</summary>
+                <table class="tabel">
+                    <thead>
+                        <tr>
+                            <th scope="col">Bulan</th>
+                            <th scope="col" class="angka">Servis masuk</th>
+                            <th scope="col" class="angka">Pendapatan</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($labels as $i => $bulan)
+                            @continue($i >= $bulanTerakhir)
+                            <tr>
+                                <td>{{ $bulan }}</td>
+                                <td class="angka">{{ $dataServis[$i] }}</td>
+                                <td class="angka">Rp {{ number_format($dataPendapatan[$i], 0, ',', '.') }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </details>
+        @endif
     </div>
 
-    {{-- ── ROW 1: Line Chart + Pie Chart ── --}}
-    <div class="statistik-chart-row">
-
-        {{-- Grafik Jumlah Servis per Bulan --}}
-        <div style="background:#fff;border-radius:14px;box-shadow:0 4px 24px rgba(26,31,54,0.08);overflow:hidden;">
-            <div style="padding:18px 22px 14px;border-bottom:1px solid #f0f2f7;">
-                <div style="font-size:14px;font-weight:700;color:#1a1f36;">Jumlah Servis per Bulan</div>
-                <div style="font-size:12px;color:#8a93b2;margin-top:1px;">Tren servis masuk sepanjang tahun {{ $tahun }}</div>
-            </div>
-            <div style="padding:20px 22px;">
-                <canvas id="chartServis" height="110"></canvas>
-            </div>
-        </div>
-
-        {{-- Grafik Distribusi Status --}}
-        <div style="background:#fff;border-radius:14px;box-shadow:0 4px 24px rgba(26,31,54,0.08);overflow:hidden;">
-            <div style="padding:18px 22px 14px;border-bottom:1px solid #f0f2f7;">
-                <div style="font-size:14px;font-weight:700;color:#1a1f36;">Distribusi Status Servis</div>
-                <div style="font-size:12px;color:#8a93b2;margin-top:1px;">Perbandingan status tahun {{ $tahun }}</div>
-            </div>
-            <div style="padding:20px 22px;display:flex;align-items:center;justify-content:center;">
-                <canvas id="chartStatus" height="200" style="max-width:260px;"></canvas>
-            </div>
-            {{-- Legend.
-
-                 Warna swatch di sini sebelumnya di-hardcode terpisah dari
-                 warna yang benar-benar dipakai Chart.js (resources/js/
-                 statistik.js), sehingga tidak cocok satu sama lain — admin
-                 melihat kotak oranye terang di legenda untuk irisan pie
-                 yang sebenarnya berwarna oranye kecoklatan. Sekarang
-                 keduanya memakai hex yang sama persis. --}}
-            <div style="padding:0 22px 18px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap;">
-                <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#1a1f36;">
-                    <div style="width:12px;height:12px;border-radius:3px;background:#b45309;"></div> Menunggu ({{ $statusData[0] }})
-                </div>
-                <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#1a1f36;">
-                    <div style="width:12px;height:12px;border-radius:3px;background:#6d28d9;"></div> Proses ({{ $statusData[1] }})
-                </div>
-                <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#1a1f36;">
-                    <div style="width:12px;height:12px;border-radius:3px;background:#15803d;"></div> Selesai ({{ $statusData[2] }})
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    {{-- ── ROW 2: Bar Chart Pendapatan ── --}}
-    <div style="background:#fff;border-radius:14px;box-shadow:0 4px 24px rgba(26,31,54,0.08);overflow:hidden;">
-        <div style="padding:18px 22px 14px;border-bottom:1px solid #f0f2f7;">
-            <div style="font-size:14px;font-weight:700;color:#1a1f36;">Pendapatan per Bulan</div>
-            <div style="font-size:12px;color:#8a93b2;margin-top:1px;">Total pendapatan dari servis selesai — tahun {{ $tahun }}</div>
-        </div>
-        <div style="padding:20px 22px;">
-            <canvas id="chartPendapatan" height="90"></canvas>
-        </div>
-    </div>
-
-
-    {{-- ── DATA GRAFIK ──
-         Angka dikirim ke JavaScript lewat elemen bertipe application/json.
-         Isinya diserialisasi @json sehingga karakter khusus aman, dan skrip
-         grafiknya sendiri berupa berkas terpisah yang dibundel Vite, bukan
-         skrip inline maupun unduhan dari CDN pihak ketiga. --}}
     @php
-        $dataGrafik = [
-            'labels'         => $labels,
-            'dataServis'     => $dataServis,
-            'dataPendapatan' => $dataPendapatan,
-            'statusLabels'   => $statusLabels,
-            'statusData'     => $statusData,
-        ];
+        $dataGrafik = compact('labels', 'dataServis', 'dataPendapatan', 'statusLabels', 'statusData', 'bulanTerakhir');
     @endphp
     <script type="application/json" id="statistik-data">@json($dataGrafik)</script>
 

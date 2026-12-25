@@ -22,12 +22,8 @@
         :schema="$schema"
     />
 
-    <link rel="icon" href="{{ asset('favicon.ico') }}" sizes="any">
+    <link rel="icon" href="{{ asset('images/logo-phone-repair.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('images/logo-phone-repair.png') }}">
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
     @vite(['resources/css/app.css', 'resources/js/public.js'])
 
@@ -40,36 +36,32 @@
     <header class="site-header">
         <a href="{{ route('home') }}" class="brand" aria-label="Beranda Phone Repair">
             <img src="{{ asset('images/logo-phone-repair.png') }}"
-                 alt="Logo Phone Repair"
-                 width="40" height="40" class="brand__logo">
+                 alt=""
+                 width="332" height="232" class="brand__logo">
             <span class="brand__name">Phone Repair</span>
         </a>
 
+        {{-- Tidak ada tautan masuk staf di halaman pelanggan. Staf membuka
+             /login langsung. --}}
         <nav class="site-nav" aria-label="Navigasi utama">
             <a href="{{ route('servis.cek') }}"
-               class="btn btn--ghost {{ request()->routeIs('servis.cek') ? 'is-active' : '' }}">
-                Cek Status Servis
+               class="btn btn--ghost {{ request()->routeIs('servis.cek') ? 'is-active' : '' }}"
+               @if (request()->routeIs('servis.cek')) aria-current="page" @endif>
+                Cek status
             </a>
-
-            {{-- Tombol "Masuk" maupun "Dashboard" sengaja dihilangkan dari
-                 halaman publik ini, tanpa terkecuali untuk staf yang sedang
-                 login. Halaman ini murni untuk pelanggan; staf mengakses
-                 panel lewat tautan /login yang diberikan terpisah. --}}
         </nav>
     </header>
 
-    <main id="konten" class="site-main">
+    <main id="konten" class="site-main" tabindex="-1">
         {{ $slot }}
     </main>
 
     <footer class="site-footer">
-        <p class="site-footer__copy">
-            &copy; {{ date('Y') }} Phone Repair. Sistem pengelolaan layanan servis smartphone.
-        </p>
+        <p class="site-footer__copy">&copy; {{ date('Y') }} Phone Repair</p>
         <nav class="site-footer__links" aria-label="Tautan legal">
-            <a href="{{ route('servis.cek') }}">Cek Status</a>
-            <a href="{{ route('legal.privasi') }}">Kebijakan Privasi</a>
-            <a href="{{ route('legal.syarat') }}">Syarat &amp; Ketentuan</a>
+            <a href="{{ route('servis.cek') }}">Cek status</a>
+            <a href="{{ route('legal.privasi') }}">Kebijakan privasi</a>
+            <a href="{{ route('legal.syarat') }}">Syarat &amp; ketentuan</a>
         </nav>
     </footer>
 

@@ -49,11 +49,41 @@ class StatistikService
                 static fn (string $status): int => (int) ($perStatus[$status]['jumlah'] ?? 0),
                 Servis::STATUSES,
             ),
+            'bulanTerakhir'   => $this->bulanBerjalan($tahun),
+            'puncakServis'     => $this->puncak($dataServis),
+            'puncakPendapatan' => $this->puncak($dataPendapatan),
             'totalTahunIni'   => $totalTahunIni,
             'totalSelesai'    => $totalSelesai,
             'totalPendapatan' => array_sum($dataPendapatan),
-            'rataPerBulan'    => $totalTahunIni > 0 ? round($totalTahunIni / 12, 1) : 0,
+            'rataPerBulan'    => round($totalTahunIni / $this->bulanBerjalan($tahun), 1),
         ];
+    }
+
+    /**
+     * Bulan dengan nilai tertinggi. Bila ada yang sama, bulan paling awal.
+     *
+     * @param  non-empty-list<int>  $nilai
+     * @return array{bulan: string, nilai: int}
+     */
+    private function puncak(array $nilai): array
+    {
+        $tertinggi = max($nilai);
+        $bulan     = (int) array_search($tertinggi, $nilai, true) + 1;
+
+        return [
+            'bulan' => now()->startOfYear()->month($bulan)->translatedFormat('F'),
+            'nilai' => $tertinggi,
+        ];
+    }
+
+    /**
+     * Pembagi rata-rata bulanan. Untuk tahun berjalan hanya bulan yang sudah
+     * dilalui yang dihitung; membagi dengan 12 pada bulan Maret membuat
+     * rata-ratanya tampak seperempat dari yang sebenarnya.
+     */
+    private function bulanBerjalan(int $tahun): int
+    {
+        return $tahun === (int) now()->year ? (int) now()->month : 12;
     }
 
     /**

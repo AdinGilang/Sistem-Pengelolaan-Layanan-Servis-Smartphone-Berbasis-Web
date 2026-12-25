@@ -98,6 +98,8 @@ test('warna status servis sama persis di Data Servis, Detail, Dashboard, dan Inv
 });
 
 test('legenda pie chart statistik memakai warna yang sama persis dengan grafiknya', function () {
+    Servis::factory()->create();
+
     $this->actingAs($this->owner)
         ->get('/statistik')
         ->assertOk()
@@ -205,28 +207,21 @@ test('kolom aksi Data Servis berupa tombol ikon dengan label yang bisa diakses, 
 
     $html = $this->actingAs($this->admin)->get('/servis')->getContent();
 
-    expect($html)->toContain('class="aksi-btn aksi-btn--blue"')
-        ->toContain('class="aksi-btn aksi-btn--purple"')
-        ->toContain('class="aksi-btn aksi-btn--amber"')
-        ->toContain('class="aksi-btn aksi-btn--red"')
-        ->toContain('aria-label="Lihat detail ' . $servis->kode_unik . '"')
+    expect($html)->toContain('aria-label="Lihat detail ' . $servis->kode_unik . '"')
+        ->toContain('aria-label="Lihat nota ' . $servis->kode_unik . '"')
+        ->toContain('aria-label="Ubah data ' . $servis->kode_unik . '"')
         ->toContain('aria-label="Hapus data ' . $servis->kode_unik . '"');
 });
 
 test('owner tanpa izin ubah/hapus hanya melihat tombol lihat dan invoice', function () {
-    // Dicocokkan lewat atribut class lengkap pada elemennya, bukan sekadar
-    // substring nama kelas — blok <style> di halaman ini juga menuliskan
-    // nama kelas tersebut sebagai selector CSS, jadi substring saja selalu
-    // "ditemukan" pada halaman mana pun terlepas dari tombol mana yang
-    // sungguh-sungguh dirender.
-    Servis::factory()->create();
+    $servis = Servis::factory()->create();
 
     $html = $this->actingAs($this->owner)->get('/servis')->getContent();
 
-    expect($html)->toContain('class="aksi-btn aksi-btn--blue"')
-        ->toContain('class="aksi-btn aksi-btn--purple"')
-        ->not->toContain('class="aksi-btn aksi-btn--amber"')
-        ->not->toContain('class="aksi-btn aksi-btn--red"');
+    expect($html)->toContain('aria-label="Lihat detail ' . $servis->kode_unik . '"')
+        ->toContain('aria-label="Lihat nota ' . $servis->kode_unik . '"')
+        ->not->toContain('aria-label="Ubah data')
+        ->not->toContain('aria-label="Hapus data');
 });
 
 test('badge peran di topbar tetap kontras di atas latar putih', function () {
@@ -254,6 +249,8 @@ test('pratinjau invoice berupa dokumen bersih, bukan kop bergradasi', function (
 });
 
 test('kartu ringkasan Laporan dan Statistik menyempit di layar HP', function () {
+    Servis::factory()->create();
+
     // Regresi: keempat kartu ringkasan di kedua halaman ini dulu dipaksa
     // 4 kolom tetap (grid-template-columns:repeat(4,1fr)) tanpa satu pun
     // media query di seluruh berkas. Di layar HP (~375px), tiap kartu jadi

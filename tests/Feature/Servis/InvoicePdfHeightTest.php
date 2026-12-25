@@ -1,122 +1,108 @@
 <?php
 
 use App\Models\User;
-use App\Modules\Invoice\Services\InvoicePdfHeight;
 use App\Modules\Servis\Models\Servis;
+use App\Modules\Stok\Models\Barang;
+use App\Modules\Stok\Services\StokService;
 
 /*
-|--------------------------------------------------------------------------
-| Regresi: invoice PDF terpotong pada kertas thermal
-|--------------------------------------------------------------------------
-|
-| InvoiceController sebelumnya memanggil setPaper([0, 0, 164.41, 800]) —
-| tinggi 800pt TETAP untuk setiap invoice apa pun panjang isinya. Diverifikasi
-| langsung dengan merender PDF: invoice pendek dan panjang sama-sama
-| menghasilkan MediaBox 800pt persis, bukan dua nilai berbeda seperti
-| seharusnya kalau tinggi memang mengikuti isi. Konten yang butuh lebih
-| dari 800pt begitu saja hilang tanpa peringatan maupun halaman kedua.
-|
-| Test di berkas ini membaca byte PDF yang sungguhan dihasilkan (bukan
-| menebak lewat mock) untuk memastikan tinggi kertas benar-benar mengikuti
-| panjang konten, bukan lagi angka tetap.
-|
+| Struk dicetak di printer thermal 58mm yang area cetaknya hanya 48mm dari
+| tepi kiri. Test di sini memeriksa PDF yang benar-benar dihasilkan.
 */
 
 beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
+    $this->actingAs($this->admin);
 });
 
-/**
- * Baca nilai tinggi (komponen keempat) dari /MediaBox pertama pada byte PDF.
- */
-function tinggiMediaBoxPdf(string $isiPdf): float
+function unduhStruk(Servis $servis): string
 {
-    preg_match('/\/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+[\d.]+\s+([\d.]+)\s*\]/', $isiPdf, $cocok);
-
-    expect($cocok)->not->toBeEmpty('MediaBox tidak ditemukan pada berkas PDF.');
-
-    return (float) $cocok[1];
+    return test()->get("/servis/{$servis->id}/invoice/pdf")->assertOk()->getContent();
 }
 
-test('estimator tidak pernah menghasilkan tinggi di bawah batas minimum', function () {
-    $servis = Servis::factory()->create([
-        'alamat' => null, 'no_wa' => null, 'kelengkapan' => null,
-        'merk_hp' => null, 'tipe_hp' => null, 'kerusakan' => 'Mati total',
-    ]);
+/** @return array{lebar: float, tinggi: float, halaman: int} */
+function kertasStruk(string $pdf): array
+{
+    preg_match_all('/\/MediaBox\s*\[\s*[\d.]+\s+[\d.]+\s+([\d.]+)\s+([\d.]+)\s*\]/', $pdf, $cocok);
 
-    $tinggi = InvoicePdfHeight::untuk($servis, 'Terima kasih.', 'Garansi 7 hari.', 'Maksimal 3 bulan.');
+    return [
+        'lebar'   => (float) end($cocok[1]),
+        'tinggi'  => (float) end($cocok[2]),
+        'halaman' => preg_match_all('/\/Type\s*\/Page\b(?!s)/', $pdf),
+    ];
+}
 
-    expect($tinggi)->toBeGreaterThanOrEqual(420.0);
+/**
+ * Titik terbawah garis dan teks pada PDF, serta ujung kanan garis, dalam poin.
+ *
+ * @return array{bawah: float, kanan: float}
+ */
+function jangkauanStruk(string $pdf): array
+{
+    $isi = '';
+    preg_match_all('/stream\r?\n(.*?)\r?\nendstream/s', $pdf, $aliran);
+    foreach ($aliran[1] as $data) {
+        $teks = @gzuncompress($data);
+        $isi .= ($teks !== false && str_contains($teks, ' Td')) ? $teks : '';
+    }
+
+    preg_match_all('/([\d.]+) ([\d.]+) Td/', $isi, $teks);
+    preg_match_all('/([\d.]+) [\d.]+ l\b/', $isi, $garis);
+
+    return ['bawah' => (float) min($teks[2]), 'kanan' => (float) max($garis[1])];
+}
+
+test('struk PDF satu halaman, selebar 58mm, dan tingginya pas dengan isi', function (array $isian) {
+    $pdf       = unduhStruk(Servis::factory()->create($isian));
+    $kertas    = kertasStruk($pdf);
+    $jangkauan = jangkauanStruk($pdf);
+
+    expect($kertas['halaman'])->toBe(1)
+        ->and($kertas['lebar'])->toBe(164.41)
+        // Baris terakhir masih di atas tepi bawah, tanpa sisa kertas panjang.
+        ->and($jangkauan['bawah'])->toBeGreaterThan(8.0)->toBeLessThan(30.0);
+})->with([
+    'ringkas' => [['alamat' => null, 'no_wa' => null, 'kelengkapan' => null, 'teknisi' => null, 'kerusakan' => 'Mati total']],
+    'panjang' => [['alamat' => str_repeat('Jalan Raya Kebon Jeruk ', 8), 'kerusakan' => str_repeat('LCD pecah parah. ', 30)]],
+    'batas validasi' => [['pelanggan' => str_repeat('W', 255), 'kerusakan' => str_repeat('MATI TOTAL ', 181)]],
+]);
+
+test('garis struk PDF berhenti di dalam area cetak 48mm', function () {
+    $pdf = unduhStruk(Servis::factory()->create(['biaya' => 999999999]));
+
+    // 48mm = 136,06pt
+    expect(jangkauanStruk($pdf)['kanan'])->toBeLessThanOrEqual(136.06);
 });
 
-test('invoice dengan konten lebih panjang mendapat kertas yang lebih tinggi', function () {
-    $pendek = Servis::factory()->create([
-        'alamat' => null, 'no_wa' => null, 'kelengkapan' => null,
-        'kerusakan' => 'LCD pecah',
-    ]);
+test('halaman cetak tidak memaksa ukuran kertas sendiri', function () {
+    // Chrome menggeser atau mengecilkan struk bila ukuran halamannya berbeda
+    // dari kertas printer.
+    $html = $this->get('/servis/' . Servis::factory()->create()->id . '/invoice/cetak')->assertOk()->getContent();
 
-    $panjang = Servis::factory()->create([
-        'alamat'      => 'Jalan Sangat Panjang Nomor 123, RT 001 RW 002, Kelurahan Contoh Panjang, Kecamatan Uji Coba',
-        'no_wa'       => '081234567890',
-        'kelengkapan' => ['SIM Card', 'Memori Card', 'Casing', 'Baterai', 'Charger', 'Earphone', 'Kardus'],
-        'kerusakan'   => str_repeat('LCD pecah parah, touchscreen tidak responsif, baterai kembung. ', 4),
-    ]);
-
-    $tinggiPendek  = InvoicePdfHeight::untuk($pendek, 'Terima kasih.', 'Garansi 7 hari.', 'Maksimal 3 bulan.');
-    $tinggiPanjang = InvoicePdfHeight::untuk($panjang, 'Terima kasih.', 'Garansi 7 hari.', 'Maksimal 3 bulan.');
-
-    expect($tinggiPanjang)->toBeGreaterThan($tinggiPendek);
+    expect($html)->toContain('@page { margin: 0; }')
+        ->not->toMatch('/@page\s*\{[^}]*size\s*:/');
 });
 
-test('teks footer yang dipanjangkan admin lewat Pengaturan ikut menambah tinggi', function () {
-    $servis = Servis::factory()->create();
+test('invoice memecah biaya menjadi sparepart dan jasa', function (string $halaman) {
+    $servis = Servis::factory()->create(['biaya' => 450000]);
+    $barang = app(StokService::class)->buat(Barang::factory()->raw([
+        'nama' => 'LCD Redmi Note 12', 'harga_jual' => 175000,
+    ]), 5);
+    app(StokService::class)->pakaiUntukServis($servis, $barang, 2);
 
-    $footerPendek  = InvoicePdfHeight::untuk($servis, 'Terima kasih.', 'Garansi 7 hari.', 'Maksimal 3 bulan.');
-    $footerPanjang = InvoicePdfHeight::untuk(
-        $servis,
-        str_repeat('Terima kasih banyak atas kepercayaan Anda kepada kami selama ini. ', 3),
-        'Garansi 7 hari.',
-        'Maksimal 3 bulan.',
-    );
+    $this->get("/servis/{$servis->id}/{$halaman}")
+        ->assertOk()
+        ->assertSeeInOrder(['LCD Redmi Note 12', '2 x 175.000', 'Rp 350.000', 'Rp 100.000', 'Rp 450.000']);
+})->with(['invoice', 'invoice/cetak']);
 
-    expect($footerPanjang)->toBeGreaterThan($footerPendek);
-});
+test('invoice tidak memecah biaya bila sparepart lebih mahal daripada total', function () {
+    $servis = Servis::factory()->create(['biaya' => 50000]);
+    $barang = app(StokService::class)->buat(Barang::factory()->raw([
+        'nama' => 'LCD Redmi Note 12', 'harga_jual' => 175000,
+    ]), 5);
+    app(StokService::class)->pakaiUntukServis($servis, $barang, 1);
 
-test('estimator tetap dibatasi batas atas yang masuk akal walau kerusakan sepanjang batas validasi', function () {
-    $servis = Servis::factory()->create([
-        'kerusakan' => str_repeat('a', 2000), // batas maksimum StoreServisRequest
-    ]);
-
-    $tinggi = InvoicePdfHeight::untuk($servis, 'Terima kasih.', 'Garansi 7 hari.', 'Maksimal 3 bulan.');
-
-    expect($tinggi)->toBeLessThanOrEqual(4000.0);
-});
-
-test('PDF invoice sungguhan: kertas untuk konten panjang lebih tinggi dari konten pendek, tidak lagi sama-sama 800pt', function () {
-    // Ini pengujian ujung-ke-ujung yang membaca byte PDF asli hasil route
-    // /invoice/pdf, persis seperti bug ditemukan pertama kali: sebelum
-    // perbaikan, kedua MediaBox di bawah ini akan bernilai identik 800.0
-    // berapa pun panjang isinya.
-    $pendek = Servis::factory()->create([
-        'alamat' => null, 'no_wa' => null, 'kelengkapan' => null,
-        'kerusakan' => 'LCD pecah', 'biaya' => 50000,
-    ]);
-
-    $panjang = Servis::factory()->create([
-        'alamat'      => 'Jalan Sangat Panjang Nomor 123, RT 001 RW 002, Kelurahan Contoh Panjang, Kecamatan Uji Coba, Kota Pengujian',
-        'no_wa'       => '081234567890',
-        'kelengkapan' => ['SIM Card', 'Memori Card', 'Casing', 'Baterai', 'Charger', 'Earphone', 'Kardus'],
-        'kerusakan'   => str_repeat('LCD pecah parah, touchscreen tidak responsif, baterai kembung, kamera buram. ', 5),
-        'biaya'       => 1250000,
-    ]);
-
-    $isiPendek  = $this->actingAs($this->admin)->get("/servis/{$pendek->id}/invoice/pdf")->assertOk()->getContent();
-    $isiPanjang = $this->actingAs($this->admin)->get("/servis/{$panjang->id}/invoice/pdf")->assertOk()->getContent();
-
-    $tinggiPendek  = tinggiMediaBoxPdf($isiPendek);
-    $tinggiPanjang = tinggiMediaBoxPdf($isiPanjang);
-
-    expect($tinggiPanjang)->toBeGreaterThan($tinggiPendek)
-        ->and($tinggiPendek)->not->toBe(800.0)
-        ->and($tinggiPanjang)->not->toBe(800.0);
+    $this->get("/servis/{$servis->id}/invoice/cetak")
+        ->assertDontSee('LCD Redmi Note 12')
+        ->assertSee('Rp 50.000');
 });

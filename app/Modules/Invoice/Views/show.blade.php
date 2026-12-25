@@ -1,23 +1,8 @@
 <x-app-layout>
-    <x-slot name="header">Invoice</x-slot>
+    <x-slot name="header">Nota Servis</x-slot>
     <x-slot name="backTo">{{ route('servis.show', $servis) }}</x-slot>
     <x-slot name="backLabel">Kembali ke Detail</x-slot>
 
-    {{--
-        Desain sebelumnya memakai kop bergradasi navy-ke-biru dan kotak total
-        berlatar gelap penuh — pola visual yang lazim dipakai templat dashboard
-        generik, tapi terasa janggal untuk sebuah invoice: dokumen bisnis yang
-        akan dicetak dan diserahkan ke pelanggan. Invoice sungguhan (nota dari
-        toko, faktur dari penyedia layanan) umumnya nyaris monokrom — hitam di
-        atas putih, satu warna aksen dipakai seperlunya, hierarki dibentuk dari
-        ukuran dan bobot huruf, bukan dari kotak warna-warni.
-
-        Halaman ini ditulis ulang mengikuti konvensi itu: kop surat sederhana,
-        garis pemisah tipis, tabel rincian biaya yang benar-benar berupa tabel,
-        dan blok total yang ditegaskan lewat garis dan ukuran huruf — bukan
-        kotak gelap. Hasilnya juga lebih ramah dicetak: tidak ada gradasi yang
-        berubah jadi blok abu-abu kusam di atas kertas.
-    --}}
     @push('styles')
     <style>
         .inv-actions {
@@ -31,7 +16,6 @@
             background: var(--surface);
             border: 1px solid var(--line);
             border-radius: var(--r-lg);
-            box-shadow: var(--shadow-sm);
             overflow: hidden;
         }
 
@@ -45,34 +29,28 @@
 
         .inv-brand__name {
             font-family: var(--font-display);
-            font-size: 19px;
+            font-size: 18px;
             font-weight: 700;
             color: var(--navy);
-            letter-spacing: -.01em;
         }
 
         .inv-brand__tagline {
-            font-size: 12px;
+            font-size: 14px;
             color: var(--muted);
             margin-top: 3px;
         }
 
         .inv-doc__title {
-            font-family: var(--font-display);
+            margin: 0;
             font-size: 22px;
             font-weight: 700;
             color: var(--navy);
-            letter-spacing: .06em;
             text-align: right;
         }
 
         .inv-doc__number {
-            font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-            font-size: 12.5px;
-            color: var(--blue);
-            font-weight: 600;
             text-align: right;
-            margin-top: 4px;
+            margin-top: 6px;
         }
 
         .inv-strip {
@@ -89,19 +67,17 @@
         .inv-strip__item:nth-child(3) { text-align: right; }
 
         .inv-label {
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: .07em;
-            text-transform: uppercase;
+            font-size: 13px;
+            font-weight: 600;
             color: var(--muted);
             margin-bottom: 4px;
         }
 
-        .inv-value { font-size: 13.5px; font-weight: 600; color: var(--navy); }
+        .inv-value { font-size: 14px; font-weight: 600; color: var(--navy); }
         .inv-value--lg { font-size: 16px; }
-        .inv-value--muted { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+        .inv-value--muted { font-size: 14px; font-weight: 400; color: var(--muted); }
 
-        .inv-body { padding: 28px 36px 32px; }
+        .inv-body { padding: 28px 36px 32px; overflow-wrap: anywhere; }
 
         .inv-parties {
             display: grid;
@@ -115,7 +91,7 @@
         .inv-issue { margin-bottom: 26px; }
 
         .inv-issue p {
-            font-size: 13.5px;
+            font-size: 14px;
             color: var(--text);
             line-height: 1.6;
             margin: 6px 0 0;
@@ -124,18 +100,16 @@
         .inv-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 13.5px;
+            font-size: 14px;
         }
 
         .inv-table thead th {
             text-align: left;
-            font-size: 10.5px;
-            font-weight: 700;
-            letter-spacing: .06em;
-            text-transform: uppercase;
+            font-size: 13px;
+            font-weight: 600;
             color: var(--muted);
             padding: 0 0 8px;
-            border-bottom: 2px solid var(--navy);
+            border-bottom: 1px solid var(--navy);
         }
 
         .inv-table thead th:last-child { text-align: right; }
@@ -154,7 +128,7 @@
         }
 
         .inv-item__title { font-weight: 600; color: var(--navy); }
-        .inv-item__sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+        .inv-item__sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
         .inv-totals {
             display: flex;
@@ -172,12 +146,12 @@
         }
 
         .inv-totals__row--grand {
-            border-top: 2px solid var(--navy);
+            border-top: 1px solid var(--navy);
             margin-top: 2px;
         }
 
         .inv-totals__row--grand span:first-child {
-            font-size: 13px;
+            font-size: 16px;
             font-weight: 700;
             color: var(--navy);
         }
@@ -186,7 +160,7 @@
             font-family: var(--font-display);
             font-size: 22px;
             font-weight: 700;
-            color: var(--blue);
+            color: var(--navy);
         }
 
         .inv-foot {
@@ -196,11 +170,11 @@
             gap: 24px;
             margin-top: 36px;
             padding-top: 20px;
-            border-top: 1px dashed var(--line);
+            border-top: 1px solid var(--line);
         }
 
         .inv-foot__notes {
-            font-size: 11.5px;
+            font-size: 13px;
             color: var(--muted);
             line-height: 1.7;
             max-width: 34ch;
@@ -211,13 +185,13 @@
         .inv-sign { text-align: center; flex-shrink: 0; }
 
         .inv-sign__label {
-            font-size: 10.5px;
+            font-size: 13px;
             color: var(--muted);
             margin-bottom: 44px;
         }
 
         .inv-sign__name {
-            font-size: 12px;
+            font-size: 14px;
             color: var(--text);
             font-weight: 600;
             border-top: 1px solid var(--line);
@@ -226,6 +200,8 @@
         }
 
         @media (max-width: 640px) {
+            .inv-actions .btn { flex: 1; }
+            .inv-doc__head, .inv-strip, .inv-body { padding-left: 18px; padding-right: 18px; }
             .inv-doc__head { flex-direction: column; gap: 14px; }
             .inv-doc__title, .inv-doc__number { text-align: left; }
             .inv-strip { grid-template-columns: 1fr; gap: 12px; }
@@ -234,9 +210,7 @@
             .inv-foot { flex-direction: column; align-items: flex-start; }
         }
 
-        /* Andai halaman ini dicetak langsung (Ctrl+P) alih-alih lewat tombol
-           Cetak yang menuju /invoice/cetak, dokumennya tetap tampil rapi:
-           tanpa bayangan kartu yang di atas kertas hanya jadi noda abu-abu. */
+        /* Bila halaman ini dicetak langsung dengan Ctrl+P. */
         @media print {
             .inv-doc { box-shadow: none; border: none; }
         }
@@ -246,16 +220,16 @@
     <div class="max-w-3xl mx-auto">
 
         <div class="inv-actions print:hidden">
-            <a href="{{ route('invoice.cetak', $servis) }}" target="_blank" class="btn btn--ghost">
+            <a href="{{ route('invoice.cetak', $servis) }}" target="_blank" class="btn btn--solid">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="6 9 6 2 18 2 18 9"/>
                     <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
                     <rect x="6" y="14" width="12" height="8"/>
                 </svg>
-                Cetak
+                Cetak struk
             </a>
-            <a href="{{ route('invoice.pdf', $servis) }}" class="btn btn--solid">
+            <a href="{{ route('invoice.pdf', $servis) }}" class="btn btn--ghost">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -274,8 +248,8 @@
                     <div class="inv-brand__tagline">Jasa perbaikan smartphone profesional</div>
                 </div>
                 <div>
-                    <div class="inv-doc__title">Invoice</div>
-                    <div class="inv-doc__number">{{ $servis->kode_unik }}</div>
+                    <h2 class="inv-doc__title">Invoice</h2>
+                    <div class="inv-doc__number"><span class="kode">{{ $servis->kode_unik }}</span></div>
                 </div>
             </div>
 
@@ -283,7 +257,7 @@
             <div class="inv-strip">
                 <div class="inv-strip__item">
                     <div class="inv-label">Tanggal</div>
-                    <div class="inv-value">{{ $servis->tanggal ? $servis->tanggal->translatedFormat('d F Y') : '—' }}</div>
+                    <div class="inv-value">{{ $servis->tanggal ? $servis->tanggal->translatedFormat('d F Y') : '-' }}</div>
                 </div>
                 <div class="inv-strip__item">
                     <div class="inv-label">Status</div>
@@ -291,7 +265,7 @@
                 </div>
                 <div class="inv-strip__item">
                     <div class="inv-label">Teknisi</div>
-                    <div class="inv-value">{{ $servis->teknisi ?? '—' }}</div>
+                    <div class="inv-value">{{ $servis->teknisi ?? '-' }}</div>
                 </div>
             </div>
 
@@ -311,17 +285,12 @@
                     </div>
                     <div>
                         <div class="inv-label">Perangkat</div>
-                        <div class="inv-value inv-value--lg">{{ $servis->merk_hp ?? '—' }}</div>
+                        <div class="inv-value inv-value--lg">{{ $servis->merk_hp ?? '-' }}</div>
                         @if($servis->tipe_hp)
                             <p class="inv-value--muted">{{ $servis->tipe_hp }}</p>
                         @endif
-                        @php
-                            $kel = $servis->kelengkapan;
-                            if (is_string($kel)) $kel = json_decode($kel, true) ?? [];
-                            $kel = $kel ?? [];
-                        @endphp
-                        @if(count($kel) > 0)
-                            <p class="inv-value--muted">Kelengkapan: {{ implode(', ', $kel) }}</p>
+                        @if ($kelengkapan !== [])
+                            <p class="inv-value--muted">Kelengkapan: {{ implode(', ', $kelengkapan) }}</p>
                         @endif
                     </div>
                 </div>
@@ -341,15 +310,17 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td>
-                                <div class="inv-item__title">
-                                    Jasa servis — {{ trim(($servis->merk_hp ?? '') . ' ' . ($servis->tipe_hp ?? '')) ?: 'Perangkat' }}
-                                </div>
-                                <div class="inv-item__sub">{{ $servis->kerusakan }}</div>
-                            </td>
-                            <td>Rp {{ number_format($servis->biaya ?? 0, 0, ',', '.') }}</td>
-                        </tr>
+                        @foreach ($rincian as $baris)
+                            <tr>
+                                <td>
+                                    <div class="inv-item__title">{{ $baris['nama'] }}</div>
+                                    @if ($baris['jumlah'] !== '')
+                                        <div class="inv-item__sub">{{ $baris['jumlah'] }}</div>
+                                    @endif
+                                </td>
+                                <td>{{ $baris['harga'] }}</td>
+                            </tr>
+                        @endforeach
                     </tbody>
                 </table>
 
@@ -357,18 +328,11 @@
                     <div class="inv-totals__box">
                         <div class="inv-totals__row inv-totals__row--grand">
                             <span>Total</span>
-                            <span>Rp {{ number_format($servis->biaya ?? 0, 0, ',', '.') }}</span>
+                            <span>{{ $biayaTeks }}</span>
                         </div>
                     </div>
                 </div>
 
-                {{--
-                    Sebelumnya bagian ini hanya menampilkan footerThanks dan
-                    footerGaransi — footerBatas (batas waktu pengambilan) sudah
-                    dikirim InvoiceController dan tampil benar di versi cetak
-                    serta PDF, tapi terlewat di pratinjau layar ini. Ketiganya
-                    sekarang konsisten di seluruh tampilan invoice.
-                --}}
                 <div class="inv-foot">
                     <p class="inv-foot__notes">
                         {{ $footerThanks }}<br>

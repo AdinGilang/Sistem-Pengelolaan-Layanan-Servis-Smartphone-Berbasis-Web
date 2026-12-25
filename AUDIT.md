@@ -249,6 +249,9 @@ berkas tetap terlacak**.
 
 ## 6. Keputusan desain antarmuka
 
+> Bagian ini catatan lama. Acuan yang berlaku sekarang ada di [DESIGN.md](DESIGN.md),
+> dan temuan terbaru di [anti-slop/audit-001-2026-12-25.md](anti-slop/audit-001-2026-12-25.md).
+
 Dari 30 pola yang menjadi rujukan, berikut yang dinilai cocok dan tidak untuk
 sistem ini. Pertimbangan utamanya: ini perangkat kerja yang dipakai staf
 berjam-jam setiap hari, bukan halaman pemasaran.
@@ -515,3 +518,88 @@ seluruh halaman lain.
 
 Seluruhnya diverifikasi lewat 13 test UAT baru; total test otomatis proyek
 naik dari 99 menjadi **112**, semuanya lolos.
+
+---
+
+## 10. Audit 25 Desember 2026
+
+Dikerjakan bersama penambahan modul Stok. Temuan tampilan dicatat terpisah di
+[anti-slop/audit-001-2026-12-25.md](anti-slop/audit-001-2026-12-25.md).
+
+### 10.1 Struk thermal terpotong
+
+| Gejala | Penyebab | Perbaikan |
+|---|---|---|
+| Sisi kanan struk hilang: tanggal, harga, total | Isi dibuat 52 sampai 54mm, padahal printer 58mm hanya mencetak 48mm dari tepi kiri | Isi dikunci pada 1 sampai 47mm |
+| Struk bergeser atau mengecil | Halaman menentukan ukuran kertas sendiri. Chrome lalu menaruhnya di tengah kertas printer atau mengecilkannya | `@page { size }` dihapus, struk mengikuti kertas printer |
+| Panjang PDF ditaksir dari jumlah huruf | Taksiran meleset untuk huruf kapital dan kata panjang | Tinggi diukur dari hasil render |
+| Tulisan abu-abu pudar | Printer thermal hanya mengenal hitam dan putih | Semua isi hitam |
+
+Diperiksa dengan melewatkan struk ke driver POS-58 ke dalam berkas, lalu membaca
+kembali titik yang akan dicetak. Versi lama menyentuh tepi kanan pada 92 baris titik.
+Versi baru berhenti di titik 376 dari 384.
+
+### 10.2 Servis
+
+| Gejala | Perbaikan |
+|---|---|
+| Konfirmasi hapus hilang setelah pencarian langsung | Satu penangan di `app.js` untuk seluruh dokumen |
+| Tampilan memuat tidak pernah hilang saat permintaan gagal | Keadaan gagal ditangani |
+| Merk dan tipe HP tidak ikut dicari | Ditambahkan ke pencarian |
+| "Terlambat -3 hari" | Selisih hari dihitung benar |
+| Formulir cek PIN salah sasaran ke formulir keluar | Formulir dipilih dengan tepat |
+| PIN tanpa konfirmasi diterima | Konfirmasi wajib cocok |
+| Pola kunci tidak bisa digambar di HP dan terhapus saat menyimpan | Peristiwa sentuh dan penyimpanan diperbaiki |
+| Estimasi tidak bisa dikosongkan | Kolom kosong diterima |
+| Pesan validasi tidak muncul di kolomnya | Ditampilkan per kolom |
+| Teknisi lama hilang dan kelengkapan tercentang lagi saat mengubah data | Nilai tersimpan dipertahankan |
+| Kode huruf kecil tidak ditemukan | Pencarian kode tidak membedakan huruf |
+| Kode memuat 0, O, 1, I yang mudah tertukar | Dikeluarkan dari pembangkit kode |
+| Galat 500 bila masukan berupa array | Ditolak validasi |
+| Angka lencana dan beranda basi | Cache dibuang saat data berubah |
+
+### 10.3 Inti dan keamanan
+
+| Gejala | Perbaikan |
+|---|---|
+| Login atau validasi gagal menjadi galat 500 di production | Penanganan galat diperbaiki |
+| CSP memblokir Alpine, menu di HP mati | `unsafe-eval` diizinkan khusus skrip sendiri |
+| Seeder membuat akun yang tidak bisa dipakai masuk | Kata sandi diisi dan ditampilkan sekali |
+| Pesan berbahasa Inggris | Berkas bahasa Indonesia ditambahkan |
+| Pembatasan laju berbagi satu penghitung | Dipisah per fitur |
+| Waktu memakai UTC | Asia/Jakarta |
+| Semua proxy dipercaya | Hanya jaringan privat, bisa diatur `TRUSTED_PROXIES` |
+| Halaman panel tersimpan di cache browser | `Cache-Control: no-store` |
+| Admin terakhir bisa menghapus dirinya | Ditolak |
+| Sesi di perangkat lain tetap hidup setelah ganti sandi | Diakhiri |
+| Lupa sandi memberi tahu surel mana yang terdaftar | Pesannya sama |
+| Rollback migrasi gagal | Metode `down` diperbaiki |
+
+### 10.4 Laporan, statistik, dan pengaturan
+
+| Gejala | Perbaikan |
+|---|---|
+| Nama berawalan `=` menjadi rumus Excel | Ditulis sebagai teks |
+| Biaya 0 dan biaya kosong sama-sama kosong di Excel | Dibedakan |
+| Cache laporan menyimpan alamat, hash PIN, dan pola | Hanya kolom laporan |
+| Pilihan tahun tidak cocok dengan isi halaman | Tahun yang dibuka selalu ada di daftar |
+| Rata-rata tahun berjalan selalu dibagi 12 | Dibagi bulan yang sudah lewat |
+| Grafik status kosong | Komponen grafik yang kurang didaftarkan |
+| Kolom PDF laporan keluar dari kertas | Lebar kolom dikunci |
+| Biaya kosong tercetak "TOTAL Rp 0" | "Belum ditentukan" |
+| Teks pengaturan setelah tanda `<` terbuang | Hanya tag HTML yang dibuang |
+
+### 10.5 Struktur HMVC
+
+- Beranda, halaman legal, dan sitemap dipindah ke modul `Publik`; profil ke modul `Profil`.
+- Policy, observer, dan data lencana Servis dipindah dari `AppServiceProvider` ke
+  `ServisServiceProvider`.
+- `ModuleServiceProvider` kini juga memuat provider dan migration setiap modul.
+
+### 10.6 Belum dikerjakan
+
+- PDF laporan sekitar 600 baris butuh sekitar 19 detik dan 250 MB.
+- Laporan memakai tanggal data dibuat, bukan tanggal unit masuk. Perlu keputusan pemilik.
+- Alamat sitemap di `robots.txt` masih relatif karena domain produksi belum ditentukan.
+- Modul Servis dan Laporan saling mengenal lewat `ServisObserver`.
+- Build Docker belum diuji ulang setelah berkasnya diubah.

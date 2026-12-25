@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Route;
 // Dibatasi 20 permintaan per menit per IP untuk meredam penebakan kode
 // servis secara massal.
 Route::get('/cek-servis', [ServisController::class, 'cekStatus'])
-    ->middleware('throttle:20,1')
+    ->middleware('throttle:20,1,cek-servis')
     ->name('servis.cek');
 
 // ── Admin & Owner: hanya membaca ────────────────────────────────────────
@@ -52,7 +52,7 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     // PIN hanya 4-6 digit.
     Route::post('/servis/{servis}/pin-verify', [ServisController::class, 'pinVerify'])
         ->whereNumber('servis')
-        ->middleware('throttle:10,1')
+        ->middleware('throttle:10,1,pin-verify')
         ->name('servis.pin.verify');
 
     Route::get('/servis/{servis}/pin-show', [ServisController::class, 'pinShow'])

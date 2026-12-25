@@ -3,7 +3,7 @@
 /**
  * Pencarian langsung pada daftar servis.
  *
- * Dua hal yang diperbaiki dari versi sebelumnya:
+ * Tiga hal yang diperbaiki dari versi sebelumnya:
  *
  * 1. Selama menunggu jawaban server, tabel kini menampilkan skeleton row.
  *    Sebelumnya isi tabel dibiarkan apa adanya lalu tiba-tiba diganti,
@@ -12,23 +12,33 @@
  * 2. Tombol bersihkan tidak lagi memakai atribut onclick di dalam HTML.
  *    Semua perilaku dipasang lewat addEventListener, sehingga Content
  *    Security Policy tidak perlu melonggarkan skrip inline untuk halaman ini.
+ *
+ * 3. Teks "Hasil pencarian ...: N data ditemukan" dulu hanya dirender
+ *    sekali saat halaman dimuat penuh dan tidak pernah ikut diperbarui oleh
+ *    pencarian AJAX, sehingga informasinya cepat basi. Sekarang elemen
+ *    #hasil-info ikut ditimpa setiap kali jawaban baru datang.
+ *
+ * Kotak pencarian sendiri kini berada di dalam <form id="filter-form">
+ * yang sungguhan (bukan lagi berdiri sendiri di luar form apa pun), jadi
+ * menekan Enter tetap mengirim pencarian nyata lewat GET biasa walau
+ * skrip ini gagal dimuat sama sekali.
  */
 (function () {
-    const input     = document.getElementById('live-search');
-    const clearBtn  = document.getElementById('clear-search');
-    const icon      = document.getElementById('search-icon');
-    const spinner   = document.getElementById('search-spinner');
-    const hint      = document.getElementById('search-hint');
-    const filterVal = document.getElementById('filter-search-val');
-    const statusSel = document.getElementById('filter-status');
-    const tableBody = document.getElementById('table-body');
-    const pagination = document.getElementById('pagination-wrapper');
+    const input       = document.getElementById('live-search');
+    const clearBtn    = document.getElementById('clear-search');
+    const icon        = document.getElementById('search-icon');
+    const spinner     = document.getElementById('search-spinner');
+    const hint        = document.getElementById('search-hint');
+    const statusSel   = document.getElementById('filter-status');
+    const tableBody   = document.getElementById('table-body');
+    const pagination  = document.getElementById('pagination-wrapper');
+    const hasilInfo   = document.getElementById('hasil-info');
 
     if (!input || !tableBody) {
         return;
     }
 
-    const KOLOM = 8;
+    const KOLOM = 6;
     let debounceTimer = null;
     let currentSearch = input.value.trim();
     let permintaanKe = 0;
@@ -37,7 +47,7 @@
     function tampilkanSkeleton() {
         const baris = Array.from({ length: 5 }, () => `
             <tr>
-                <td colspan="${KOLOM}" class="px-2">
+                <td colspan="${KOLOM}" class="utama">
                     <div class="skeleton-row">
                         <div class="skeleton-bar" style="width:14%"></div>
                         <div class="skeleton-bar" style="width:20%"></div>
@@ -81,10 +91,6 @@
 
         window.history.replaceState({}, '', url.toString());
 
-        if (filterVal) {
-            filterVal.value = nilai;
-        }
-
         mulaiMemuat();
 
         // Penanda urutan permintaan: jawaban yang datang terlambat dari
@@ -92,7 +98,13 @@
         const nomor = ++permintaanKe;
 
         fetch(url.toString(), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-            .then((r) => r.text())
+            .then((r) => {
+                if (!r.ok) {
+                    throw new Error(`HTTP ${r.status}`);
+                }
+
+                return r.text();
+            })
             .then((html) => {
                 if (nomor !== permintaanKe) {
                     return;
@@ -101,13 +113,23 @@
                 const doc = new DOMParser().parseFromString(html, 'text/html');
 
                 const bodyBaru = doc.getElementById('table-body');
-                if (bodyBaru) {
-                    tableBody.innerHTML = bodyBaru.innerHTML;
+                if (!bodyBaru) {
+                    // Jawabannya bukan daftar servis, biasanya halaman masuk
+                    // karena sesi habis. Muat ulang agar pengguna diarahkan.
+                    window.location.reload();
+                    return;
                 }
+
+                tableBody.innerHTML = bodyBaru.innerHTML;
 
                 const pagBaru = doc.getElementById('pagination-wrapper');
                 if (pagBaru && pagination) {
                     pagination.innerHTML = pagBaru.innerHTML;
+                }
+
+                const infoBaru = doc.getElementById('hasil-info');
+                if (infoBaru && hasilInfo) {
+                    hasilInfo.innerHTML = infoBaru.innerHTML;
                 }
 
                 selesaiMemuat();
@@ -118,7 +140,7 @@
                 }
 
                 tableBody.innerHTML = `
-                    <tr><td colspan="${KOLOM}" class="text-center py-8 text-gray-500">
+                    <tr><td colspan="${KOLOM}" class="utama kosong" role="alert">
                         Gagal memuat data. Periksa koneksi Anda lalu coba lagi.
                     </td></tr>`;
 
@@ -170,17 +192,5 @@
         cari(input.value.trim());
     });
 })();
-
-/**
- * Konfirmasi hapus. Pesannya dibawa atribut data-konfirmasi pada form,
- * bukan atribut onsubmit berisi JavaScript.
- */
-document.querySelectorAll('form[data-konfirmasi]').forEach(function (form) {
-    form.addEventListener('submit', function (e) {
-        if (!window.confirm(form.dataset.konfirmasi)) {
-            e.preventDefault();
-        }
-    });
-});
 </script>
 @endpush

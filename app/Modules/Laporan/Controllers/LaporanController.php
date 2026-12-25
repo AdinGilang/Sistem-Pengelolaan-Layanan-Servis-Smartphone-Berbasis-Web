@@ -23,7 +23,7 @@ class LaporanController extends Controller
         [$bulan, $tahun] = $this->periode($request);
 
         return view('laporan::index', $this->payload($bulan, $tahun) + [
-            'listTahun' => $this->laporan->daftarTahun(),
+            'listTahun' => $this->laporan->daftarTahun($tahun),
         ]);
     }
 

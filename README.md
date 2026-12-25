@@ -19,8 +19,10 @@ Melalui proyek ini, saya mengimplementasikan berbagai konsep pengembangan web, s
 - [x] Manajemen Data Servis
 - [x] Input Kerusakan Smartphone
 - [x] Update Status Perbaikan
+- [x] Stok Barang: barang masuk, keluar, opname, dan peringatan stok menipis
+- [x] Sparepart per servis yang otomatis mengurangi stok
 - [x] Pencarian Data Servis secara langsung
-- [x] Cetak Invoice PDF (kertas termal 58mm)
+- [x] Cetak struk thermal 58mm dan invoice PDF dengan rincian sparepart
 - [x] Laporan Servis (tampilan, PDF, Excel, cetak)
 - [x] Statistik Servis
 - [x] Pengaturan teks nota
@@ -36,6 +38,7 @@ Melalui proyek ini, saya mengimplementasikan berbagai konsep pengembangan web, s
 | Database | MySQL 8 (SQLite untuk pengujian) |
 | Tampilan | Blade, Tailwind CSS 3, Alpine.js |
 | Build | Vite 7 |
+| Huruf | IBM Plex Sans (dibundel lokal) |
 | Grafik | Chart.js 4 (dibundel lokal) |
 | PDF | DomPDF |
 | Excel | Maatwebsite Excel |
@@ -45,49 +48,38 @@ Melalui proyek ini, saya mengimplementasikan berbagai konsep pengembangan web, s
 
 ## Arsitektur
 
-### HMVC — modul mandiri
+### HMVC: modul mandiri
 
 Setiap fitur berdiri sebagai modul yang membawa seluruh lapisannya sendiri.
 
 ```
 app/
-├── Modules/                          Modul fitur (HMVC)
+├── Modules/                Modul fitur (HMVC)
+│   ├── Publik/             Beranda, halaman legal, sitemap
 │   ├── Dashboard/
-│   │   ├── Controllers/
-│   │   ├── Views/
-│   │   └── routes.php
-│   ├── Servis/
-│   │   ├── Controllers/              ServisController
-│   │   ├── Models/                   Servis
-│   │   ├── Requests/                 StoreServisRequest, UpdateServisRequest
-│   │   ├── Policies/                 ServisPolicy
-│   │   ├── Observers/                ServisObserver
-│   │   ├── Services/                 ServisService
-│   │   ├── Views/
-│   │   └── routes.php
-│   ├── Invoice/
-│   ├── Laporan/                      + Exports/, Services/
-│   ├── Statistik/                    + Services/
-│   └── Setting/
-│
-├── Http/                             Inti bersama
-│   ├── Controllers/Auth/             Scaffolding Laravel Breeze
-│   ├── Controllers/                  Home, Legal, Sitemap, Profile
-│   └── Middleware/                   RoleMiddleware, SecurityHeaders
+│   ├── Servis/             Data servis dan cek status pelanggan
+│   ├── Stok/               Barang, mutasi stok, sparepart servis
+│   ├── Invoice/            Pratinjau, struk thermal, PDF
+│   ├── Laporan/            Layar, cetak, PDF, Excel
+│   ├── Statistik/
+│   ├── Setting/            Teks nota
+│   └── Profil/             Akun sendiri
+├── Http/                   Autentikasi Breeze dan middleware bersama
 ├── Models/User.php
-├── Providers/
-│   ├── AppServiceProvider.php
-│   └── ModuleServiceProvider.php     Pemuat modul otomatis
-├── Support/
-│   ├── Casts/EncryptedOrPlain.php
-│   └── Database/DateExpression.php
-└── Console/Commands/CreateUserCommand.php
+├── Providers/              AppServiceProvider, ModuleServiceProvider
+├── Support/                Alat bantu lintas modul
+└── Console/Commands/       user:create
 ```
 
+Isi satu modul: `Controllers`, `Requests`, `Policies`, `Services`, `Models`,
+`Migrations`, `Views`, `routes.php`, dan `{Modul}ServiceProvider.php` sesuai kebutuhan.
+
 `ModuleServiceProvider` memindai folder `app/Modules` lalu mendaftarkan
-`routes.php` dan namespace view setiap modul secara otomatis. **Menambah modul
-baru cukup dengan membuat folder** — tidak ada berkas konfigurasi yang perlu
-disentuh.
+provider, route, view, dan migration setiap modul secara otomatis. **Menambah
+modul baru cukup dengan membuat folder.**
+
+Dokumentasi kode lengkap ada di [docs/](docs/README.md): arsitektur, modul, stok, dan
+database. Arah desain antarmuka ada di [DESIGN.md](DESIGN.md).
 
 View dipanggil dengan namespace modulnya:
 
@@ -118,10 +110,12 @@ Tidak ada query database di dalam berkas Blade.
 | Menambah / mengubah / menghapus servis | ✅ | ❌ |
 | Melihat & mencetak invoice | ✅ | ✅ |
 | Melihat kredensial perangkat (PIN, pola kunci) | ✅ | ❌ |
+| Melihat stok barang | ✅ | ✅ |
+| Mengelola barang, mutasi stok, dan sparepart servis | ✅ | ❌ |
 | Pengaturan teks nota | ✅ | ❌ |
 | Laporan & statistik | ❌ | ✅ |
 
-Aturan ini ditegakkan `ServisPolicy` di sisi server, bukan sekadar
+Aturan ini ditegakkan policy dan middleware di sisi server, bukan sekadar
 menyembunyikan tombol di tampilan.
 
 ---
@@ -182,6 +176,14 @@ php artisan user:create --name="Budi" --email=budi@toko.test --role=admin
 Kata sandi tidak pernah diterima sebagai opsi baris perintah supaya tidak ikut
 tersimpan di riwayat shell.
 
+### Mencetak struk
+
+1. Buka servis, pilih **Invoice**, lalu **Cetak struk**.
+2. Pilih printer thermal 58mm, misalnya POS-58.
+3. Biarkan margin **Default** dan skala **100**.
+
+Tombol **Unduh PDF** untuk menyimpan atau mengirim nota ke pelanggan.
+
 ### Mode pengembangan
 
 ```bash
@@ -194,8 +196,8 @@ composer dev     # server + queue + log + vite dalam satu perintah
 php artisan test
 ```
 
-99 test mencakup otorisasi antar peran, validasi, pembatasan laju, kebocoran
-data di halaman publik, header keamanan, SEO, dan rendering seluruh halaman.
+Ada 210 test dengan 2621 pemeriksaan, mencakup hak akses, servis, stok, nota, laporan,
+statistik, dan keamanan.
 
 ---
 

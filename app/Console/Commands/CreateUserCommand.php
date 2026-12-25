@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
+use App\Support\Security\KataSandiAcak;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -51,6 +52,9 @@ class CreateUserCommand extends Command
 
             return self::FAILURE;
         }
+
+        // Formulir profil hanya menerima surel berhuruf kecil.
+        $email = Str::lower($email);
 
         [$password, $dibangkitkan] = $this->kataSandi($interaktif);
 
@@ -102,7 +106,7 @@ class CreateUserCommand extends Command
     private function kataSandi(bool $interaktif): array
     {
         if (! $interaktif) {
-            return [Str::password(16), true];
+            return [KataSandiAcak::buat(), true];
         }
 
         $password   = tanyaKataSandi('Kata sandi', required: true);

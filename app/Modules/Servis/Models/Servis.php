@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Str;
 
 class Servis extends Model
 {
@@ -27,6 +26,8 @@ class Servis extends Model
         self::STATUS_PROSES,
         self::STATUS_SELESAI,
     ];
+
+    private const ALFABET_KODE = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 
     protected $table = 'servis';
 
@@ -85,19 +86,31 @@ class Servis extends Model
 
     /**
      * Kode servis acak yang dipakai pelanggan untuk melacak status.
-     * 8 karakter Crockford-ish (tanpa huruf yang mudah tertukar) supaya
+     * 8 karakter tanpa 0/O dan 1/I yang mudah tertukar di nota cetak, supaya
      * ruang tebakan cukup besar untuk endpoint publik /cek-servis.
      */
     public static function generateKodeUnik(): string
     {
         do {
-            $kode = 'SRV-'.date('Y').'-'.Str::upper(Str::random(8));
+            $acak = '';
+
+            for ($i = 0; $i < 8; $i++) {
+                $acak .= self::ALFABET_KODE[random_int(0, strlen(self::ALFABET_KODE) - 1)];
+            }
+
+            $kode = 'SRV-'.date('Y').'-'.$acak;
         } while (static::withTrashed()->where('kode_unik', $kode)->exists());
 
         return $kode;
     }
 
-    /** Filter pencarian nama pelanggan / kode servis. */
+    /**
+     * Filter pencarian nama pelanggan, kode servis, merk, dan tipe HP.
+     *
+     * Kata kunci dipecah per kata dan setiap kata harus cocok di salah satu
+     * kolom, supaya "Samsung A54" tetap ketemu walau merk dan tipe tersimpan
+     * di kolom terpisah.
+     */
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
         $term = trim((string) $term);
@@ -106,14 +119,19 @@ class Servis extends Model
             return $query;
         }
 
-        // Netralkan karakter wildcard LIKE agar input seperti "%" tidak
-        // berubah menjadi pencarian "semua baris".
-        $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $term);
+        foreach (preg_split('/\s+/', $term) ?: [] as $kata) {
+            // Netralkan karakter wildcard LIKE agar input seperti "%" tidak
+            // berubah menjadi pencarian "semua baris".
+            $escaped = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $kata);
 
-        return $query->where(function (Builder $q) use ($escaped) {
-            $q->where('pelanggan', 'like', "%{$escaped}%")
-              ->orWhere('kode_unik', 'like', "%{$escaped}%");
-        });
+            $query->where(function (Builder $q) use ($escaped) {
+                foreach (['pelanggan', 'kode_unik', 'merk_hp', 'tipe_hp'] as $kolom) {
+                    $q->orWhere($kolom, 'like', "%{$escaped}%");
+                }
+            });
+        }
+
+        return $query;
     }
 
     /** Filter status; nilai di luar daftar resmi diabaikan. */

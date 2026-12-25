@@ -4,11 +4,14 @@ namespace App\Modules\Servis\Observers;
 
 use App\Modules\Laporan\Services\LaporanService;
 use App\Modules\Servis\Models\Servis;
+use App\Modules\Servis\ServisServiceProvider;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
- * Menjaga cache laporan tetap konsisten dengan data yang sebenarnya.
+ * Menjaga cache yang diturunkan dari data servis (laporan, lencana sidebar,
+ * ringkasan beranda) tetap konsisten dengan data yang sebenarnya.
  */
 class ServisObserver
 {
@@ -47,5 +50,8 @@ class ServisObserver
         $tanggal ??= Carbon::now();
 
         $this->laporan->lupakanCache($tanggal->month, $tanggal->year);
+
+        Cache::forget(ServisServiceProvider::CACHE_JUMLAH);
+        Cache::forget('beranda.ringkasan');
     }
 }

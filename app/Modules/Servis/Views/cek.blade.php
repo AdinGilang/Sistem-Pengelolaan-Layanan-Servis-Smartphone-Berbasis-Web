@@ -1,422 +1,206 @@
 @php
-    $statusKelas = match ($servis?->status) {
-        'Menunggu' => 'badge--menunggu',
-        'Proses'   => 'badge--proses',
-        'Selesai'  => 'badge--selesai',
-        default    => 'badge--netral',
+    // Status Selesai berarti semua langkah sudah lewat, jadi langkah terakhir
+    // pun ditandai selesai, bukan "sedang berjalan".
+    $selesaiSampai = match ($servis?->status) {
+        'Proses'  => 1,
+        'Selesai' => 3,
+        default   => 0,
     };
 
-    $langkah = match ($servis?->status) {
-        'Proses'  => 2,
-        'Selesai' => 3,
-        default   => 1,
-    };
+    $tahapan = [
+        1 => ['Perangkat diterima', 'Perangkat sudah dicatat dan menunggu giliran.'],
+        2 => ['Sedang diperbaiki', 'Teknisi mengerjakan perangkat Anda.'],
+        3 => ['Siap diambil', 'Bawa nota Anda saat mengambil perangkat.'],
+    ];
 @endphp
 
 <x-layouts.public
-    title="Cek Status Servis"
-    description="Masukkan kode servis dari nota Anda untuk melihat progres perbaikan smartphone di Phone Repair: status pengerjaan, teknisi yang menangani, dan total biaya."
+    title="Cek status servis"
+    description="Masukkan kode servis dari nota Anda untuk melihat progres perbaikan smartphone di Phone Repair: status pengerjaan, teknisi, perkiraan selesai, dan biaya."
 >
-    {{--
-        Halaman ini sebelumnya memuat kompiler Tailwind versi browser dari CDN.
-        Ukurannya sekitar 300 KB JavaScript yang harus diunduh dan dijalankan
-        lebih dulu, lalu menyusun CSS di sisi pengguna pada setiap kunjungan —
-        padahal ini halaman publik yang paling sering dibuka pelanggan dari
-        jaringan seluler. Sekarang seluruh gaya berasal dari berkas CSS yang
-        sudah dikompilasi saat build, tanpa satu pun skrip pihak ketiga.
-
-        Catatan ini sengaja ditulis sebagai komentar Blade, bukan komentar CSS,
-        supaya tidak ikut terkirim ke browser.
-    --}}
     @push('styles')
     <style>
-        .lacak {
-            max-width: 560px;
-            margin: 0 auto;
-            padding: 40px 20px 64px;
-        }
+        .lacak { max-width: 600px; margin: 0 auto; padding: 40px 16px 64px; }
+        .lacak__judul { margin: 0 0 6px; font-size: 28px; font-weight: 700; line-height: 1.25; color: var(--navy); }
+        .lacak__teks { margin: 0 0 24px; font-size: 16px; line-height: 1.6; color: var(--muted); }
 
-        .lacak__intro {
-            margin-bottom: 24px;
-        }
+        .cari { display: flex; gap: 10px; }
+        .cari .input { flex: 1; min-width: 0; }
+        .cari .input:not([aria-invalid], :focus) { border-color: var(--muted); }
 
-        .lacak__title {
-            font-family: var(--font-display);
-            font-size: clamp(24px, 4vw, 32px);
-            font-weight: 700;
-            color: var(--navy);
-            margin: 0 0 8px;
-            letter-spacing: -.01em;
-        }
-
-        .lacak__lead {
-            color: var(--muted);
-            font-size: 15px;
-            margin: 0;
-            line-height: 1.6;
-        }
-
-        .cari {
-            display: flex;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .cari__input {
-            flex: 1 1 240px;
-            padding: 12px 14px;
-            border: 1px solid var(--line);
-            border-radius: var(--r-sm);
-            font-family: inherit;
-            font-size: 15px;
-            color: var(--text);
-            background: var(--bg);
-        }
-
-        .cari__input:focus {
-            border-color: var(--blue);
-            background: var(--surface);
-        }
-
-        .catatan {
-            font-size: 12.5px;
-            color: var(--muted);
-            margin: 12px 0 0;
-        }
-
-        .pesan {
-            display: flex;
-            gap: 12px;
-            align-items: flex-start;
-            padding: 16px 18px;
-            border-radius: var(--r-md);
-            margin-top: 16px;
-        }
-
-        .pesan--kosong {
-            background: var(--red-wash);
-            border: 1px solid rgba(185, 28, 28, .22);
-        }
-
-        .pesan__judul {
-            font-size: 14px;
-            font-weight: 700;
-            color: var(--red);
-            margin: 0 0 2px;
-        }
-
-        .pesan__teks {
-            font-size: 13px;
-            color: var(--muted);
-            margin: 0;
-        }
-
-        /* ── Kartu hasil ── */
-        .hasil {
+        .tidak-ada {
             margin-top: 20px;
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: var(--r-lg);
-            box-shadow: var(--shadow-md);
-            overflow: hidden;
-        }
-
-        .hasil__head {
-            background: var(--navy);
-            color: #fff;
-            padding: 18px 22px;
-        }
-
-        .hasil__kode {
-            font-family: var(--font-display);
-            font-size: 17px;
-            font-weight: 700;
-            letter-spacing: .02em;
-            margin: 0;
-        }
-
-        .hasil__perangkat {
-            font-size: 13px;
-            color: rgba(255, 255, 255, .65);
-            margin: 4px 0 0;
-        }
-
-        .hasil__status {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            padding: 14px 22px;
-            border-bottom: 1px solid var(--line);
-        }
-
-        .hasil__status-label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: .06em;
-        }
-
-        .rincian {
-            padding: 18px 22px;
-            display: grid;
-            gap: 16px;
-        }
-
-        .rincian__label {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: .06em;
-            margin: 0 0 3px;
-        }
-
-        .rincian__nilai {
-            font-size: 15px;
-            font-weight: 600;
-            color: var(--navy);
-            margin: 0;
-            overflow-wrap: anywhere;
-        }
-
-        .biaya {
-            margin: 0 22px 18px;
             padding: 16px 18px;
-            background: var(--bg);
+            border: 1px solid var(--red);
             border-radius: var(--r-md);
+            background: var(--surface);
         }
 
-        .biaya__nilai {
-            font-family: var(--font-display);
-            font-size: 24px;
-            font-weight: 700;
-            color: var(--navy);
-            margin: 4px 0 0;
+        .tidak-ada strong { display: block; font-size: 16px; color: var(--red); }
+        .tidak-ada p { margin: 4px 0 0; font-size: 14px; color: var(--text); }
+
+        .hasil { margin-top: 24px; }
+        .hasil .kode { padding: 3px 10px; font-size: 16px; }
+        .hasil__perangkat { margin: 10px 0 0; font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+
+        .rincian { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 0; padding: 20px 0; border-block: 1px solid var(--line); }
+        .rincian__lebar { grid-column: 1 / -1; }
+        .rincian dt { font-size: 13px; color: var(--muted); }
+        .rincian dd { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+        .rincian .rincian__biaya { font-size: 22px; font-weight: 700; color: var(--navy); font-variant-numeric: tabular-nums; }
+
+        .progres { margin: 14px 0 0; padding: 0; list-style: none; }
+        .progres__judul { margin: 20px 0 0; font-size: 16px; font-weight: 700; color: var(--navy); }
+
+        .progres__item { position: relative; display: flex; gap: 14px; padding-bottom: 18px; animation: fadeUp .45s var(--ease) both; }
+        .progres__item:last-child { padding-bottom: 0; }
+        .progres__item:nth-child(2) { animation-delay: .08s; }
+        .progres__item:nth-child(3) { animation-delay: .16s; }
+
+        .progres__item:not(:last-child)::before {
+            content: '';
+            position: absolute;
+            top: 28px;
+            bottom: 0;
+            left: 13px;
+            width: 2px;
+            background: var(--line);
         }
 
-        /* ── Garis waktu progres ── */
-        .progres {
-            padding: 0 22px 24px;
-        }
-
-        .progres__judul {
-            font-size: 11px;
-            font-weight: 700;
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: .06em;
-            margin: 0 0 14px;
-        }
-
-        .progres__item {
-            display: flex;
-            gap: 14px;
-            align-items: flex-start;
-        }
-
-        .progres__rel {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            align-self: stretch;
+        .progres__item.is-done:not(:last-child)::before {
+            background: var(--green);
+            transform-origin: top;
+            animation: growLine .45s var(--ease) .25s both;
         }
 
         .progres__bulat {
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            font-weight: 700;
-            background: var(--line);
-            color: var(--muted);
+            display: grid;
+            place-items: center;
             flex-shrink: 0;
-        }
-
-        .progres__bulat svg { width: 12px; height: 12px; }
-
-        .progres__item.is-done .progres__bulat { background: var(--green); color: #fff; }
-        .progres__item.is-now  .progres__bulat { background: var(--blue);  color: #fff; }
-
-        .progres__garis {
-            flex: 1;
-            width: 2px;
-            min-height: 22px;
-            background: var(--line);
-        }
-
-        .progres__item.is-done .progres__garis { background: var(--green); }
-
-        .progres__isi { padding-bottom: 16px; }
-
-        .progres__nama {
-            font-size: 14px;
-            font-weight: 600;
+            width: 28px;
+            height: 28px;
+            border: 1px solid var(--line-input);
+            border-radius: 50%;
+            background: var(--surface);
+            font-size: 13px;
+            font-weight: 700;
             color: var(--muted);
-            margin: 2px 0 2px;
         }
 
-        .progres__item.is-done .progres__nama,
-        .progres__item.is-now .progres__nama { color: var(--navy); }
+        .progres__bulat svg { width: 14px; height: 14px; }
+        .is-done .progres__bulat { background: var(--green); border-color: var(--green); color: #fff; }
+        .is-now  .progres__bulat { background: var(--blue);  border-color: var(--blue);  color: #fff; }
 
-        .progres__ket {
-            font-size: 12.5px;
-            color: var(--muted);
-            margin: 0;
+        .progres__nama { margin: 2px 0 0; font-size: 16px; font-weight: 600; color: var(--muted); }
+        .is-done .progres__nama, .is-now .progres__nama { color: var(--navy); }
+        .progres__ket { margin: 2px 0 0; font-size: 14px; color: var(--muted); }
+
+        @media (max-width: 480px) {
+            .lacak { padding-top: 28px; }
+            .cari { flex-direction: column; }
+            .cari .input { flex: none; }
         }
     </style>
     @endpush
 
     <div class="lacak">
-        <div class="lacak__intro">
-            <h1 class="lacak__title">Cek Status Servis</h1>
-            <p class="lacak__lead">
-                Masukkan kode servis yang tertera pada nota atau pesan WhatsApp dari staf kami
-                untuk melihat progres perbaikan perangkat Anda.
-            </p>
-        </div>
+        <div class="anim-fade-up">
+            <h1 class="lacak__judul">Cek status servis</h1>
+            <p class="lacak__teks">Masukkan kode yang tercetak pada nota servis Anda.</p>
 
-        <div class="card">
-            <div class="card__body">
-                <form method="GET" action="{{ route('servis.cek') }}" class="cari">
-                    <label class="sr-only" for="kode">Kode servis</label>
-                    <input
-                        id="kode"
-                        class="cari__input"
-                        type="text"
-                        name="kode"
-                        value="{{ request('kode') }}"
-                        placeholder="SRV-{{ date('Y') }}-XXXXXXXX"
-                        maxlength="40"
-                        autocomplete="off"
-                        required
-                    >
-                    <button type="submit" class="btn btn--solid">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
-                        </svg>
-                        Cek
-                    </button>
-                </form>
+            <form method="GET" action="{{ route('servis.cek') }}" data-loading>
+                <label class="field__label" for="kode">Kode servis</label>
+                <div class="cari">
+                    <input id="kode" class="input" type="text" name="kode" value="{{ old('kode', request()->string('kode')) }}"
+                           placeholder="SRV-{{ date('Y') }}-XXXXXXXX" maxlength="40" autocomplete="off"
+                           autocapitalize="characters" spellcheck="false" required
+                           aria-describedby="kode-bantuan" @error('kode') aria-invalid="true" @enderror>
+                    <button type="submit" class="btn btn--solid">Lacak servis</button>
+                </div>
 
                 @error('kode')
-                    <p class="catatan" style="color:var(--red);">{{ $message }}</p>
+                    <p class="field__error" id="kode-bantuan">{{ $message }}</p>
+                @else
+                    <p class="field__hint" id="kode-bantuan">Kode ada di bawah tulisan INVOICE pada nota.</p>
                 @enderror
-
-                <p class="catatan">
-                    Kode berformat SRV diikuti tahun dan delapan karakter unik.
-                </p>
-            </div>
+            </form>
         </div>
 
         @if ($dicari && ! $servis)
-            <div class="pesan pesan--kosong" role="status">
-                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--red)"
-                     stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
-                     style="flex-shrink:0;margin-top:2px;">
-                    <circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>
-                </svg>
-                <div>
-                    <p class="pesan__judul">Kode servis tidak ditemukan</p>
-                    <p class="pesan__teks">
-                        Periksa kembali penulisan kode Anda. Bila masih belum ketemu,
-                        hubungi staf kami dengan membawa nota servis.
-                    </p>
-                </div>
+            <div class="tidak-ada anim-fade-up" role="status">
+                <strong>Kode servis tidak ditemukan</strong>
+                <p>Periksa lagi penulisannya. Bila tetap tidak ketemu, tunjukkan nota Anda kepada staf kami di gerai.</p>
             </div>
         @endif
 
         @if ($servis)
-            <article class="hasil">
-                <header class="hasil__head">
-                    <h2 class="hasil__kode">{{ $servis->kode_unik }}</h2>
-                    <p class="hasil__perangkat">
-                        {{ trim(($servis->merk_hp ?? '') . ' ' . ($servis->tipe_hp ?? '')) ?: 'Perangkat tidak dirinci' }}
-                    </p>
-                </header>
-
-                <div class="hasil__status">
-                    <span class="hasil__status-label">Status saat ini</span>
-                    <span class="badge {{ $statusKelas }}">{{ $servis->status }}</span>
+            <article class="panel hasil anim-fade-up" aria-labelledby="hasil-kode">
+                <div class="panel__head">
+                    <div>
+                        <h2 class="kode" id="hasil-kode">{{ $servis->kode_unik }}</h2>
+                        <p class="hasil__perangkat">
+                            {{ trim(($servis->merk_hp ?? '') . ' ' . ($servis->tipe_hp ?? '')) ?: 'Merek dan tipe belum dicatat' }}
+                        </p>
+                    </div>
+                    <x-status-badge :status="$servis->status" />
                 </div>
 
-                <div class="rincian">
+                <dl class="rincian">
                     <div>
-                        <p class="rincian__label">Nama pelanggan</p>
-                        <p class="rincian__nilai">{{ $servis->pelanggan }}</p>
-                    </div>
-
-                    <div>
-                        <p class="rincian__label">Keluhan kerusakan</p>
-                        <p class="rincian__nilai">{{ $servis->kerusakan }}</p>
+                        <dt>Pelanggan</dt>
+                        <dd>{{ $servis->pelanggan }}</dd>
                     </div>
 
                     @if ($servis->teknisi)
                         <div>
-                            <p class="rincian__label">Teknisi</p>
-                            <p class="rincian__nilai">{{ $servis->teknisi }}</p>
+                            <dt>Teknisi</dt>
+                            <dd>{{ $servis->teknisi }}</dd>
                         </div>
                     @endif
 
-                    @if ($servis->estimasi_selesai)
-                        <div>
-                            <p class="rincian__label">Perkiraan selesai</p>
-                            <p class="rincian__nilai">{{ $servis->estimasi_selesai->translatedFormat('d F Y') }}</p>
-                        </div>
-                    @endif
-                </div>
-
-                @if ($servis->biaya)
-                    <div class="biaya">
-                        <p class="rincian__label">Total biaya</p>
-                        <p class="biaya__nilai">Rp {{ number_format($servis->biaya, 0, ',', '.') }}</p>
+                    <div class="rincian__lebar">
+                        <dt>Keluhan</dt>
+                        <dd>{{ $servis->kerusakan }}</dd>
                     </div>
-                @endif
 
-                <div class="progres">
-                    <p class="progres__judul">Progres pengerjaan</p>
+                    @if ($servis->estimasi_selesai && $servis->status !== 'Selesai')
+                        <div>
+                            <dt>Perkiraan selesai</dt>
+                            <dd>{{ $servis->estimasi_selesai->translatedFormat('d F Y') }}</dd>
+                        </div>
+                    @endif
 
-                    @php
-                        $tahapan = [
-                            1 => ['Perangkat diterima', 'Unit sudah dicatat dan diterima staf kami.'],
-                            2 => ['Sedang diperbaiki', 'Teknisi sedang mengerjakan perbaikan.'],
-                            3 => ['Siap diambil', 'Perbaikan selesai, perangkat menunggu diambil.'],
-                        ];
-                    @endphp
+                    @if ($servis->biaya)
+                        <div>
+                            <dt>{{ $servis->status === 'Selesai' ? 'Total biaya' : 'Perkiraan biaya' }}</dt>
+                            <dd class="rincian__biaya">Rp {{ number_format($servis->biaya, 0, ',', '.') }}</dd>
+                        </div>
+                    @endif
+                </dl>
 
+                <h3 class="progres__judul">Progres</h3>
+                <ol class="progres">
                     @foreach ($tahapan as $nomor => [$nama, $keterangan])
                         @php
-                            $kelas = $nomor < $langkah ? 'is-done' : ($nomor === $langkah ? 'is-now' : '');
+                            $lewat    = $nomor <= $selesaiSampai;
+                            $sekarang = $nomor === $selesaiSampai + 1;
                         @endphp
-                        <div class="progres__item {{ $kelas }}">
-                            <div class="progres__rel">
-                                <span class="progres__bulat">
-                                    @if ($nomor < $langkah)
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                             stroke-width="3" stroke-linecap="round" stroke-linejoin="round"
-                                             aria-hidden="true">
-                                            <path d="m5 12 5 5L20 7"/>
-                                        </svg>
-                                    @else
-                                        {{ $nomor }}
-                                    @endif
-                                </span>
-                                @unless ($loop->last)
-                                    <span class="progres__garis"></span>
-                                @endunless
-                            </div>
-                            <div class="progres__isi">
-                                <p class="progres__nama">{{ $nama }}</p>
+                        <li @class(['progres__item', 'is-done' => $lewat, 'is-now' => $sekarang]) @if ($sekarang) aria-current="step" @endif>
+                            <span class="progres__bulat" aria-hidden="true">
+                                @if ($lewat)
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                                         stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7"/></svg>
+                                @else
+                                    {{ $nomor }}
+                                @endif
+                            </span>
+                            <div>
+                                <p class="progres__nama">{{ $nama }}@if ($lewat)<span class="sr-only"> (selesai)</span>@endif</p>
                                 <p class="progres__ket">{{ $keterangan }}</p>
                             </div>
-                        </div>
+                        </li>
                     @endforeach
-                </div>
+                </ol>
             </article>
         @endif
     </div>

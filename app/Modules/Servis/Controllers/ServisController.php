@@ -69,7 +69,7 @@ class ServisController extends Controller
 
         return view('servis::edit', [
             'servis'      => $servis,
-            'teknisiList' => $this->teknisiList(),
+            'teknisiList' => $this->teknisiList($servis->teknisi),
             'statuses'    => Servis::STATUSES,
         ]);
     }
@@ -108,7 +108,9 @@ class ServisController extends Controller
             'kode' => ['nullable', 'string', 'max:40'],
         ]);
 
-        $kode = trim((string) ($validated['kode'] ?? ''));
+        // Kode selalu tersimpan huruf besar, sedangkan pelanggan sering
+        // mengetiknya dengan huruf kecil dari ponsel.
+        $kode = strtoupper(trim((string) ($validated['kode'] ?? '')));
 
         $servis = $kode === '' ? null : Servis::query()
             ->where('kode_unik', $kode)
@@ -197,13 +199,21 @@ class ServisController extends Controller
     }
 
     /**
+     * Teknisi disimpan sebagai nama, jadi akun yang sudah dihapus atau
+     * berganti nama tidak ada lagi di daftar. Nama yang tersimpan ikut
+     * disertakan supaya tidak terhapus saat data servis lama diubah.
+     *
      * @return Collection<int, string>
      */
-    private function teknisiList(): Collection
+    private function teknisiList(?string $tersimpan = null): Collection
     {
-        return User::query()
+        $daftar = User::query()
             ->where('role', User::ROLE_ADMIN)
             ->orderBy('name')
             ->pluck('name', 'id');
+
+        return blank($tersimpan) || $daftar->contains($tersimpan)
+            ? $daftar
+            : $daftar->push($tersimpan);
     }
 }

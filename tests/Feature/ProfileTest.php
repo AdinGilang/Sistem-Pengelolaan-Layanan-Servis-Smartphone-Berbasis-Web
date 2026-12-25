@@ -51,6 +51,8 @@ test('email verification status is unchanged when the email address is unchanged
 });
 
 test('user can delete their account', function () {
+    // Admin terakhir tidak boleh menghapus akunnya, jadi perlu admin lain.
+    User::factory()->create();
     $user = User::factory()->create();
 
     $response = $this

@@ -56,6 +56,26 @@ class StoreServisRequest extends FormRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'tanggal'          => 'tanggal masuk',
+            'estimasi_selesai' => 'tanggal estimasi selesai',
+            'estimasi_hari'    => 'estimasi hari',
+            'estimasi_jam'     => 'estimasi jam',
+            'pelanggan'        => 'nama pelanggan',
+            'no_wa'            => 'nomor WhatsApp',
+            'merk_hp'          => 'merk HP',
+            'tipe_hp'          => 'tipe HP',
+            'kelengkapan.*'    => 'kelengkapan',
+            'pola_kunci'       => 'pola kunci',
+            'kata_sandi'       => 'PIN perangkat',
+        ];
+    }
+
+    /**
      * Rapikan input sebelum divalidasi: buang spasi berlebih dan
      * normalkan string kosong menjadi null.
      */
@@ -64,7 +84,8 @@ class StoreServisRequest extends FormRequest
         $trimmed = [];
 
         foreach (['pelanggan', 'alamat', 'no_wa', 'merk_hp', 'tipe_hp', 'teknisi', 'pola_kunci', 'kerusakan'] as $field) {
-            if ($this->has($field)) {
+            // Nilai non-teks (misalnya array) dibiarkan agar ditolak aturan "string".
+            if ($this->has($field) && is_scalar($this->input($field))) {
                 $value = trim((string) $this->input($field));
                 $trimmed[$field] = $value === '' ? null : $value;
             }

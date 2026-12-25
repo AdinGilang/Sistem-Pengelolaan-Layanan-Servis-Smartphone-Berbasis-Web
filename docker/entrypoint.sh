@@ -27,4 +27,9 @@ if [ ! -L public/storage ]; then
     php artisan storage:link || true
 fi
 
+# Perintah artisan di atas berjalan sebagai root. Berkas log dan cache yang
+# dibuatnya harus bisa ditulis Apache, kalau tidak pencatatan log pertama dari
+# aplikasi gagal dan halaman ikut galat.
+chown -R www-data:www-data storage bootstrap/cache
+
 exec "$@"

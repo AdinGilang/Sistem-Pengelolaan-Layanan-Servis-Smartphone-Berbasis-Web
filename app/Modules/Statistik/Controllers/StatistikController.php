@@ -26,7 +26,7 @@ class StatistikController extends Controller
 
         return view('statistik::index', $this->statistik->untukTahun($tahun) + [
             'tahun'     => $tahun,
-            'listTahun' => $this->laporan->daftarTahun(),
+            'listTahun' => $this->laporan->daftarTahun($tahun),
         ]);
     }
 }

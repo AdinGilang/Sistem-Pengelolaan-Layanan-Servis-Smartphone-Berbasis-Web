@@ -16,6 +16,8 @@ return new class extends Migration
 public function down(): void
 {
     Schema::table('servis', function (Blueprint $table) {
+        // SQLite menolak menghapus kolom yang masih dipakai indeks.
+        $table->dropUnique(['kode_unik']);
         $table->dropColumn('kode_unik');
     });
 }

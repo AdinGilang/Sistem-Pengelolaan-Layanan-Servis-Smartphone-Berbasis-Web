@@ -10,7 +10,7 @@
 
 @php
     $siteName    = config('seo.site_name');
-    $pageTitle   = $title ? $title . ' — ' . $siteName : $siteName . ' — ' . config('seo.title');
+    $pageTitle   = $title ? $title . ' | ' . $siteName : $siteName . ' | ' . config('seo.title');
     $description = $description ?: config('seo.description');
     $keywords    = $keywords ?: config('seo.keywords');
     $canonical   = url()->current();

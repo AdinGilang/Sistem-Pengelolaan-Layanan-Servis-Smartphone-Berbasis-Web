@@ -30,7 +30,7 @@
         const SISI = 3;
         const TEPI = 38;
         const JARAK = (UKURAN - TEPI * 2) / (SISI - 1);
-        const JARI = 11;
+        const JARI = 13;
 
         const titik = [];
         for (let baris = 0; baris < SISI; baris++) {
@@ -81,7 +81,7 @@
 
             if (aktif) {
                 ctx.fillStyle = '#fff';
-                ctx.font = 'bold 9px system-ui, sans-serif';
+                ctx.font = '600 13px "IBM Plex Sans Variable", system-ui, sans-serif';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(String(t.id), t.x, t.y);
@@ -101,8 +101,6 @@
         return;
     }
 
-    let sudahTerverifikasi = false;
-
     function tampilkanPesan(teks, warna) {
         if (!pesanVerify) {
             return;
@@ -114,13 +112,13 @@
     }
 
     tombolLihat.addEventListener('click', function () {
-        if (sudahTerverifikasi) {
-            bukaKeterangan();
-            return;
-        }
-
         kotakVerify?.classList.remove('hidden');
-        inputVerify?.focus();
+        pesanVerify?.classList.add('hidden');
+
+        if (inputVerify) {
+            inputVerify.value = '';
+            inputVerify.focus();
+        }
     });
 
     function bukaKeterangan() {
@@ -133,23 +131,21 @@
             .then((r) => r.json().then((data) => ({ ok: r.ok, data })))
             .then(({ ok, data }) => {
                 if (!ok) {
-                    tampilkanPesan(data.message ?? 'Tidak dapat menampilkan PIN.', '#b91c1c');
+                    tampilkanPesan(data.message ?? 'Tidak dapat menampilkan PIN.', 'var(--red)');
                     return;
                 }
 
                 if (tampilanPin) {
                     tampilanPin.textContent = 'PIN cocok';
-                    tampilanPin.style.fontSize = '16px';
-                    tampilanPin.style.letterSpacing = 'normal';
                 }
 
                 if (labelToggle) {
-                    labelToggle.textContent = 'Terverifikasi';
+                    labelToggle.textContent = 'Cocokkan PIN lain';
                 }
 
-                tampilkanPesan(data.message ?? '', '#15803d');
+                tampilkanPesan(data.message ?? '', 'var(--green)');
             })
-            .catch(() => tampilkanPesan('Gagal menghubungi server.', '#b91c1c'));
+            .catch(() => tampilkanPesan('Gagal menghubungi server.', 'var(--red)'));
     }
 
     document.getElementById('pin_verify_submit')?.addEventListener('click', kirimVerifikasi);
@@ -175,7 +171,7 @@
         const nilai = inputVerify?.value ?? '';
 
         if (!/^[0-9]{4,6}$/.test(nilai)) {
-            tampilkanPesan('PIN harus berupa 4 sampai 6 digit angka.', '#b45309');
+            tampilkanPesan('PIN harus berupa 4 sampai 6 digit angka.', 'var(--amber)');
             return;
         }
 
@@ -192,7 +188,7 @@
             .then((r) => r.json().then((data) => ({ ok: r.ok, data })))
             .then(({ ok, data }) => {
                 if (!ok || !data.success) {
-                    tampilkanPesan(data.message ?? 'PIN salah.', '#b91c1c');
+                    tampilkanPesan(data.message ?? 'PIN salah.', 'var(--red)');
 
                     if (inputVerify) {
                         inputVerify.value = '';
@@ -202,15 +198,14 @@
                     return;
                 }
 
-                sudahTerverifikasi = true;
-                tampilkanPesan('PIN cocok.', '#15803d');
+                tampilkanPesan('PIN cocok.', 'var(--green)');
 
                 setTimeout(function () {
                     kotakVerify?.classList.add('hidden');
                     bukaKeterangan();
                 }, 500);
             })
-            .catch(() => tampilkanPesan('Gagal menghubungi server.', '#b91c1c'));
+            .catch(() => tampilkanPesan('Gagal menghubungi server.', 'var(--red)'));
     }
 })();
 </script>

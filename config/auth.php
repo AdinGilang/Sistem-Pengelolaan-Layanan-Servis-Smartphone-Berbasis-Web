@@ -141,4 +141,25 @@ return [
 
     'registration_role' => env('AUTH_REGISTRATION_ROLE', 'admin'),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Akun awal
+    |--------------------------------------------------------------------------
+    |
+    | Dibaca DatabaseSeeder. Nilainya lewat konfigurasi, bukan env() langsung
+    | di seeder, karena env() selalu null setelah `php artisan config:cache`.
+    |
+    */
+
+    'seed' => [
+        'admin' => [
+            'email' => env('SEED_ADMIN_EMAIL'),
+            'password' => env('SEED_ADMIN_PASSWORD'),
+        ],
+        'owner' => [
+            'email' => env('SEED_OWNER_EMAIL'),
+            'password' => env('SEED_OWNER_PASSWORD'),
+        ],
+    ],
+
 ];

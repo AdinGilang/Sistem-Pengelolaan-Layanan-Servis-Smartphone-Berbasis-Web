@@ -1,4 +1,26 @@
-# ---------- Tahap 1: Build aset frontend ----------
+# ---------- Tahap 1: Dependensi PHP ----------
+FROM composer:2 AS vendor
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+
+# --no-dev membuang seluruh paket pengembangan (Pest, Faker, Pail, Sail).
+# Tanpa ini, perkakas debug ikut terpasang di server production.
+#
+# Pemeriksaan ekstensi dilewati di tahap ini karena image composer tidak
+# membawa ext-gd yang diminta PhpSpreadsheet. Ekstensinya dipasang di tahap 3,
+# tempat aplikasi benar-benar berjalan.
+RUN composer install \
+    --no-dev \
+    --no-scripts \
+    --no-interaction \
+    --prefer-dist \
+    --ignore-platform-reqs \
+    --optimize-autoloader
+
+
+# ---------- Tahap 2: Build aset frontend ----------
 FROM node:22-alpine AS node_builder
 
 WORKDIR /app
@@ -12,24 +34,11 @@ COPY resources ./resources
 COPY vite.config.js tailwind.config.js postcss.config.js ./
 COPY app ./app
 
+# Templat paginasi bawaan Laravel ikut dipindai Tailwind (lihat
+# tailwind.config.js). Tanpa berkas ini tombol halaman tampil tanpa gaya.
+COPY --from=vendor /app/vendor/laravel/framework/src/Illuminate/Pagination ./vendor/laravel/framework/src/Illuminate/Pagination
+
 RUN npm run build
-
-
-# ---------- Tahap 2: Dependensi PHP ----------
-FROM composer:2 AS vendor
-
-WORKDIR /app
-
-COPY composer.json composer.lock ./
-
-# --no-dev membuang seluruh paket pengembangan (Pest, Faker, Pail, Sail).
-# Tanpa ini, perkakas debug ikut terpasang di server production.
-RUN composer install \
-    --no-dev \
-    --no-scripts \
-    --no-interaction \
-    --prefer-dist \
-    --optimize-autoloader
 
 
 # ---------- Tahap 3: Runtime ----------
@@ -96,7 +105,8 @@ COPY --from=node_builder --chown=www-data:www-data /app/public/build ./public/bu
 # Berkas yang tidak boleh ikut ke image, seandainya lolos dari .dockerignore.
 RUN rm -rf .env .env.backup .git tests database/database.sqlite
 
-RUN php artisan package:discover --ansi \
+RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
+    && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R 775 storage bootstrap/cache
 

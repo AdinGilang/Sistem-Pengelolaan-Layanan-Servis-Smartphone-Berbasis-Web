@@ -7,15 +7,20 @@ use App\Modules\Servis\Models\Servis;
 use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\ShouldAutoSize;
+use Maatwebsite\Excel\Concerns\WithCustomValueBinder;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
+use Maatwebsite\Excel\Concerns\WithStrictNullComparison;
 use Maatwebsite\Excel\Concerns\WithStyles;
 use Maatwebsite\Excel\Concerns\WithTitle;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
-class LaporanExport implements FromCollection, ShouldAutoSize, WithHeadings, WithMapping, WithStyles, WithTitle
+class LaporanExport extends DefaultValueBinder implements FromCollection, ShouldAutoSize, WithCustomValueBinder, WithHeadings, WithMapping, WithStrictNullComparison, WithStyles, WithTitle
 {
     /**
      * Penomoran baris.
@@ -74,8 +79,27 @@ class LaporanExport implements FromCollection, ShouldAutoSize, WithHeadings, Wit
             $row->kerusakan,
             $row->teknisi ?: '-',
             $row->status,
-            (int) ($row->biaya ?? 0),
+            // Biaya yang belum ditentukan dibiarkan kosong, bukan 0.
+            $row->biaya,
         ];
+    }
+
+    /**
+     * Semua teks ditulis sebagai teks, tidak pernah ditafsirkan.
+     *
+     * Binder bawaan mengubah nilai berawalan "=" menjadi rumus. Nama
+     * pelanggan seperti "=HYPERLINK(...)" akan berjalan di komputer Owner,
+     * dan rumus yang cacat menggagalkan seluruh ekspor.
+     */
+    public function bindValue(Cell $cell, mixed $value): bool
+    {
+        if (is_string($value)) {
+            $cell->setValueExplicit($value, DataType::TYPE_STRING);
+
+            return true;
+        }
+
+        return parent::bindValue($cell, $value);
     }
 
     /**

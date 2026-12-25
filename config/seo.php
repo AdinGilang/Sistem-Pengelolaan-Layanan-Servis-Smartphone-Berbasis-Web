@@ -10,21 +10,22 @@ return [
     | Dipakai komponen <x-seo> untuk menyusun title, meta description,
     | Open Graph, Twitter Card, dan structured data JSON-LD. Semua nilai
     | bisa ditimpa lewat .env agar tidak perlu menyentuh kode saat dipasang
-    | di server toko yang berbeda.
+    | di server toko yang berbeda. Variabel yang dikosongkan (SEO_TITLE=)
+    | memakai nilai bawaan di bawah ini.
     |
     */
 
-    'site_name'   => env('SEO_SITE_NAME', 'Phone Repair'),
+    'site_name'   => env('SEO_SITE_NAME') ?: 'Phone Repair',
 
-    'title'       => env('SEO_TITLE', 'Sistem Pengelolaan Layanan Servis Smartphone'),
+    'title'       => env('SEO_TITLE') ?: 'Sistem Pengelolaan Layanan Servis Smartphone',
 
-    'description' => env('SEO_DESCRIPTION', 'Lacak status servis smartphone Anda secara online. Phone Repair mencatat setiap unit yang masuk, memantau progres perbaikan, dan menerbitkan invoice servis secara digital.'),
+    'description' => env('SEO_DESCRIPTION') ?: 'Lacak status servis smartphone Anda secara online. Phone Repair mencatat setiap unit yang masuk, memantau progres perbaikan, dan menerbitkan invoice servis secara digital.',
 
-    'keywords'    => env('SEO_KEYWORDS', 'servis hp, servis smartphone, cek status servis, ganti lcd, service handphone, phone repair'),
+    'keywords'    => env('SEO_KEYWORDS') ?: 'servis hp, servis smartphone, cek status servis, ganti lcd, service handphone, phone repair',
 
-    'locale'      => env('SEO_LOCALE', 'id_ID'),
+    'locale'      => env('SEO_LOCALE') ?: 'id_ID',
 
-    'author'      => env('SEO_AUTHOR', 'Phone Repair'),
+    'author'      => env('SEO_AUTHOR') ?: 'Phone Repair',
 
     /*
     |--------------------------------------------------------------------------
@@ -32,7 +33,7 @@ return [
     |--------------------------------------------------------------------------
     */
 
-    'image'       => env('SEO_IMAGE', 'images/logo-phone-repair.png'),
+    'image'       => env('SEO_IMAGE') ?: 'images/logo-phone-repair.png',
 
     /*
     |--------------------------------------------------------------------------
@@ -50,7 +51,7 @@ return [
         'city'      => env('SEO_CITY'),
         'region'    => env('SEO_REGION'),
         'postal'    => env('SEO_POSTAL'),
-        'country'   => env('SEO_COUNTRY', 'ID'),
+        'country'   => env('SEO_COUNTRY') ?: 'ID',
         'hours'     => env('SEO_OPENING_HOURS'),
     ],
 

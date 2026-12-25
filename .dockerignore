@@ -20,3 +20,7 @@ database/database.sqlite
 !README.md
 phpunit.xml
 .phpunit.result.cache
+
+# Cache mesin pengembang: bisa berisi rahasia dari .env lokal dan daftar paket
+# khusus pengembangan yang tidak terpasang di image.
+bootstrap/cache/*.php

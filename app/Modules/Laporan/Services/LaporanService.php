@@ -4,6 +4,7 @@ namespace App\Modules\Laporan\Services;
 
 use App\Modules\Servis\Models\Servis;
 use App\Support\Database\DateExpression;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -77,9 +78,18 @@ class LaporanService
         );
     }
 
-    public function query(int $bulan, int $tahun)
+    /**
+     * Hanya kolom yang memang tampil di laporan yang diambil. Hasil query ini
+     * disimpan di cache, jadi alamat, nomor WhatsApp, hash PIN, dan pola kunci
+     * pelanggan tidak boleh ikut tersalin ke sana.
+     */
+    public function query(int $bulan, int $tahun): Builder
     {
         return Servis::query()
+            ->select([
+                'id', 'kode_unik', 'pelanggan', 'merk_hp', 'tipe_hp',
+                'kerusakan', 'teknisi', 'status', 'biaya', 'created_at',
+            ])
             ->whereMonth('created_at', $bulan)
             ->whereYear('created_at', $tahun)
             ->orderByDesc('created_at');
@@ -88,9 +98,12 @@ class LaporanService
     /**
      * Daftar tahun yang punya data, untuk mengisi dropdown filter.
      *
+     * Tahun yang sedang dibuka selalu ikut. Tanpa itu, membuka tahun di luar
+     * daftar membuat dropdown menampilkan tahun lain dari isi halamannya.
+     *
      * @return list<int>
      */
-    public function daftarTahun(): array
+    public function daftarTahun(?int $tahunDibuka = null): array
     {
         $tahunAwal = Cache::remember('laporan.tahun_awal', now()->addMinutes(self::CACHE_TTL), function (): int {
             $nilai = DB::table('servis')
@@ -103,7 +116,14 @@ class LaporanService
 
         $tahunAwal = max(2000, min($tahunAwal, (int) now()->year));
 
-        return range($tahunAwal, (int) now()->year);
+        $daftar = range($tahunAwal, (int) now()->year);
+
+        if ($tahunDibuka !== null && ! in_array($tahunDibuka, $daftar, true)) {
+            $daftar[] = $tahunDibuka;
+            sort($daftar);
+        }
+
+        return $daftar;
     }
 
     public function lupakanCache(int $bulan, int $tahun): void

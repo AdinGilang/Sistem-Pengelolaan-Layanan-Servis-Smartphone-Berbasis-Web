@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Support\Security\KataSandiAcak;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Str;
@@ -24,21 +25,23 @@ class DatabaseSeeder extends Seeder
     {
         $this->buatAkun(
             nama: 'Administrator',
-            email: env('SEED_ADMIN_EMAIL', 'admin@phonerepair.test'),
+            email: config('auth.seed.admin.email') ?: 'admin@phonerepair.test',
             role: User::ROLE_ADMIN,
-            password: env('SEED_ADMIN_PASSWORD'),
+            password: config('auth.seed.admin.password'),
         );
 
         $this->buatAkun(
             nama: 'Pemilik',
-            email: env('SEED_OWNER_EMAIL', 'owner@phonerepair.test'),
+            email: config('auth.seed.owner.email') ?: 'owner@phonerepair.test',
             role: User::ROLE_OWNER,
-            password: env('SEED_OWNER_PASSWORD'),
+            password: config('auth.seed.owner.password'),
         );
     }
 
     private function buatAkun(string $nama, string $email, string $role, ?string $password): void
     {
+        $email = Str::lower($email);
+
         if (User::query()->where('email', $email)->exists()) {
             $this->command?->warn("Akun {$email} sudah ada, dilewati.");
 
@@ -46,7 +49,12 @@ class DatabaseSeeder extends Seeder
         }
 
         $dibangkitkan = blank($password);
-        $password ??= Str::password(16);
+
+        // Baris SEED_*_PASSWORD= yang dibiarkan kosong terbaca sebagai string
+        // kosong, bukan null, jadi harus diperiksa dengan blank().
+        if ($dibangkitkan) {
+            $password = KataSandiAcak::buat();
+        }
 
         $user = new User();
         $user->name              = $nama;
